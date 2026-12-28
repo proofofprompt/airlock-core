@@ -103,7 +103,7 @@ sh packages/authoring/scripts/build.sh
 npm run test:authoring
 ```
 
-`packages/authoring/scripts/build.sh` compiles `browser-compiler.wasm` explicitly with `--opt 3 --emit cdylib --target wasm32-unknown-unknown` and packs `stdlib-verify-v0.0.24.vfs` (404 unmodified files). Expected SHA-256 digests (pinned in `packages/authoring/dist/authoring-manifest.json`; `packages/authoring/SHA256SUMS` covers git-tracked package files):
+`packages/authoring/scripts/build.sh` compiles `browser-compiler.wasm` with Blood `v0.0.24` default optimization (`--emit cdylib --target wasm32-unknown-unknown`) and packs `stdlib-verify-v0.0.24.vfs` (404 unmodified files). Expected SHA-256 digests (pinned in `packages/authoring/dist/authoring-manifest.json`; `packages/authoring/SHA256SUMS` covers git-tracked package files):
 
 | Artifact | Host Build Platform | Raw Size | Gzip-9 Size | Pinned SHA-256 |
 |---|---|---:|---:|---|
