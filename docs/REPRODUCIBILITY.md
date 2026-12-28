@@ -103,13 +103,15 @@ sh packages/authoring/scripts/build.sh
 npm run test:authoring
 ```
 
-`packages/authoring/scripts/build.sh` compiles `browser-compiler.wasm` with Blood `v0.0.24` default optimization (`--emit cdylib --target wasm32-unknown-unknown`) and packs `stdlib-verify-v0.0.24.vfs` (404 unmodified files). Expected SHA-256 digests (pinned in `packages/authoring/dist/authoring-manifest.json`; `packages/authoring/SHA256SUMS` covers git-tracked package files):
+`packages/authoring/scripts/build.sh` compiles `browser-compiler.wasm` with `--opt 3 --emit cdylib --target wasm32-unknown-unknown` and packs `stdlib-verify-v0.0.24.vfs` (404 unmodified files). Expected reference SHA-256 digests (pinned in `packages/authoring/dist/authoring-manifest.json`; `packages/authoring/SHA256SUMS` covers git-tracked package files):
 
-| Artifact | Host Build Platform | Raw Size | Gzip-9 Size | Pinned SHA-256 |
+| Artifact | Host Build Platform | Raw Size | Gzip-9 Size | Reference Pinned SHA-256 |
 |---|---|---:|---:|---|
 | `packages/authoring/dist/browser-compiler.wasm` | `macos-arm64` | `24,701,681 B` | `8,256,236 B` | `07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee` |
 | `packages/authoring/dist/browser-compiler.wasm` | `linux-x86_64` | `24,701,685 B` | `8,256,238 B` | `2472645e6ce902212c82c8807036b0593f6b4a72a34cb3fca8732bfdb13b3fc0` |
 | `packages/authoring/dist/stdlib-verify-v0.0.24.vfs` | `macos-arm64` & `linux-x86_64` | `12,128,181 B` | `2,793,168 B` | `8cdaba3c28836fafe4186f1ca9e7dce1fffc8a480545c66f5b21f8694967e5df` |
+
+> **Mode B Cross-Host Determinism Note:** While all 8 Mode A `.wasm` modules and `stdlib-verify-v0.0.24.vfs` (`8cdaba3c...`) reproduce byte-identically across hosts, `browser-compiler.wasm` (`~23.56 MiB`) is deterministic on a given host but can exhibit minor (~4–17 byte) host-environment variance across different Linux/macOS environments (even with identical pinned Blood `v0.0.24` and `wasi-sdk-35.0` archives). `packages/authoring/scripts/build.sh` fails closed on hash mismatch by default; set `ALLOW_SHA_DRIFT=1` only if you are explicitly evaluating a local rebuild on a host environment outside the recorded reference digests.
 
 ---
 

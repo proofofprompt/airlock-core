@@ -101,6 +101,8 @@ if [ -n "${WASI_SDK_DIR:-}" ] && [ -x "${WASI_SDK_DIR}/bin/wasm-ld" ]; then
     WASI_DIR="$WASI_SDK_DIR"
 elif [ -x "$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}-${HOST_PLATFORM}/bin/wasm-ld" ]; then
     WASI_DIR="$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}-${HOST_PLATFORM}"
+elif NESTED_WASI_LD=$(find "$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}-${HOST_PLATFORM}" -maxdepth 3 -path "*/bin/wasm-ld" -type f 2>/dev/null | head -n 1) && [ -n "$NESTED_WASI_LD" ]; then
+    WASI_DIR="$(dirname "$(dirname "$NESTED_WASI_LD")")"
 elif [ -x "$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}/bin/wasm-ld" ]; then
     WASI_DIR="$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}"
 elif [ -x "$CACHE_ROOT/toolchains/wasi-sdk-${WASI_SDK_VER}/bin/wasm-ld" ]; then
@@ -202,8 +204,8 @@ Workspace {
 }
 EOF
 
-echo "Building browser-compiler.wasm (Blood v0.0.24 default opt, 0 C stubs, 0 host imports)..."
-(cd "$WS_DIR" && "$BLOOD_BIN" --db "$BUILD_RUN_DIR/wasm-db" build browser-compiler --emit cdylib --target wasm32-unknown-unknown -o "$DIST_DIR/browser-compiler.wasm")
+echo "Building browser-compiler.wasm (--opt 3, 0 C stubs, 0 host imports)..."
+(cd "$WS_DIR" && "$BLOOD_BIN" --db "$BUILD_RUN_DIR/wasm-db" build browser-compiler --opt 3 --emit cdylib --target wasm32-unknown-unknown -o "$DIST_DIR/browser-compiler.wasm")
 
 echo "Packing stdlib-verify-v0.0.24.vfs (404 unmodified files)..."
 node "$SCRIPT_DIR/pack_vfs.mjs" --mode full --upstream "$UPSTREAM_DIR" --out "$DIST_DIR/stdlib-verify-v0.0.24.vfs"
