@@ -12,18 +12,18 @@ Mode A (`@al9/engine`) ships 8 freestanding, zero-import WebAssembly modules (`w
 
 ## 1. Summary Table
 
-All 8 compiled modules are pinned in `packages/engine/dist/models-manifest.json` (`manifestDigest`: `25486c8d37767e41c6423c9e4c3bf3b2d9d2c96fc5cbb8ea460172fd3c267c40`) and total `~211 KiB` (`~216 KB`) gzipped:
+All 8 compiled modules are pinned in `packages/engine/dist/models-manifest.json` (`manifestDigest`: `25486c8d37767e41c6423c9e4c3bf3b2d9d2c96fc5cbb8ea460172fd3c267c40`) and total `210.2 KiB` (`215.2 KB`) gzipped:
 
 | Model Key | Model | Variant | Expected Verdict | States / Edges / `maxStateDepth` (`rawVerifyDepth`) | Witness / Reachability Summary | Gzip-9 |
 |---|---|---|---|---|---|---:|
-| `m0-guarded` | M0 · Two-Door Airlock | `guarded` | `PASS` | `3` / `4` / `1` (`2`) | Exhaustive safe over `{00, 10, 01}`; interlock prevents `11`. | `25.4 KiB` |
-| `m0-teaching` | M0 · Two-Door Airlock | `teaching` | `FAIL` | `4` / `6` / `2` (`2`) | `M0_MUTUAL_EXCLUSION`, depth `2`: `open_inner → open_outer` (`00 → 10 → 11`). | `25.4 KiB` |
-| `m1-guarded` | M1 · Escrow Release | `guarded` | `PASS` | `4` / `3` / `2` (`2`) | Exhaustive safe; both full release `(0,2,0,T,F)` and full refund `(0,0,2,F,T)` reachable. | `26.4 KiB` |
-| `m1-teaching` | M1 · Escrow Release | `teaching` | `FAIL` | `5` / `4` / `2` (`2`) | `M1_MUTUAL_EXCLUSION`, depth `2`: `release_one → refund_remaining`. | `26.4 KiB` |
-| `m2-guarded` | M2 · Timelock Expiry | `guarded` | `PASS` | `50` / `94` / `8` (`8`) | Exhaustive safe; exact unlock, extended unlock, and rotated authority `B` reachable. | `27.7 KiB` |
-| `m2-teaching` | M2 · Timelock Expiry | `teaching` | `FAIL` | `13` / `16` / `2` (`1`) | `M2_UNLOCK_TIME`, depth `1`: `withdraw_by_A` at `slot 0 < unlockSlot 2`; subsequent ticks never erase violation. | `27.7 KiB` |
-| `m3-guarded` | M3 · 2-of-3 Multisig | `guarded` | `PASS` | `80` / `120` / `5` (`5`) | Exhaustive safe; epoch-0 execution, post-rotation execution with `D`, and cancellation reachable. | `28.7 KiB` |
-| `m3-teaching` | M3 · 2-of-3 Multisig | `teaching` | `FAIL` | `229` / `302` / `5` (`4`) | `M3_QUALIFYING_QUORUM`, depth `4`: `approve_A → approve_B → rotate_replace_A → execute`. | `28.7 KiB` |
+| `m0-guarded` | M0 · Two-Door Airlock | `guarded` | `PASS` | `3` / `4` / `1` (`2`) | Exhaustive safe over `{00, 10, 01}`; interlock prevents `11`. | `24.9 KiB` |
+| `m0-teaching` | M0 · Two-Door Airlock | `teaching` | `FAIL` | `4` / `6` / `2` (`2`) | `M0_MUTUAL_EXCLUSION`, depth `2`: `open_inner → open_outer` (`00 → 10 → 11`). | `24.9 KiB` |
+| `m1-guarded` | M1 · Escrow Release | `guarded` | `PASS` | `4` / `3` / `2` (`2`) | Exhaustive safe; both full release `(0,2,0,T,F)` and full refund `(0,0,2,F,T)` reachable. | `25.7 KiB` |
+| `m1-teaching` | M1 · Escrow Release | `teaching` | `FAIL` | `5` / `4` / `2` (`2`) | `M1_MUTUAL_EXCLUSION`, depth `2`: `release_one → refund_remaining`. | `25.7 KiB` |
+| `m2-guarded` | M2 · Timelock Expiry | `guarded` | `PASS` | `50` / `94` / `8` (`8`) | Exhaustive safe; exact unlock, extended unlock, and rotated authority `B` reachable. | `26.8 KiB` |
+| `m2-teaching` | M2 · Timelock Expiry | `teaching` | `FAIL` | `13` / `16` / `2` (`1`) | `M2_UNLOCK_TIME`, depth `1`: `withdraw_by_A` at `slot 0 < unlockSlot 2`; subsequent ticks never erase violation. | `26.8 KiB` |
+| `m3-guarded` | M3 · 2-of-3 Multisig | `guarded` | `PASS` | `80` / `120` / `5` (`5`) | Exhaustive safe; epoch-0 execution, post-rotation execution with `D`, and cancellation reachable. | `27.7 KiB` |
+| `m3-teaching` | M3 · 2-of-3 Multisig | `teaching` | `FAIL` | `229` / `302` / `5` (`4`) | `M3_QUALIFYING_QUORUM`, depth `4`: `approve_A → approve_B → rotate_replace_A → execute` (`0` epoch-1 qualifying approvals). | `27.7 KiB` |
 
 ---
 
@@ -51,10 +51,14 @@ All 8 compiled modules are pinned in `packages/engine/dist/models-manifest.json`
 - **Assumptions & Exclusions:** Finite 5-slot horizon; abstracts away Solana `Clock` sysvar drift, rent exemption, and CPI side effects.
 
 ### M3 · 2-of-3 Multisig (`m3-guarded`, `m3-teaching`)
-- **State Domain:** Single live proposal, initial active signer set `{A, B, C}` in epoch `0`, at most one signer rotation replacing `A` with `D` in epoch `1`, approval bitmap, terminal `executed` / `cancelled` flags, and an execution-time snapshot for independent quorum recomputation.
-- **Transitions:** Signer approvals (`approve_A`, `approve_B`, `approve_C`, `approve_D`), signer rotation (`rotate_replace_A`), `execute`, and `cancel`.
-- **Invariant (`M3_QUALIFYING_QUORUM`):** Execution requires at least 2 approvals from signers who belong to the **current active signer set at execution time**.
-- **Guarded vs. Teaching:** `m3-guarded` clears or disqualifies stale approvals from removed signers upon rotation, keeping epoch-0 execution, post-rotation execution with `D`, and cancellation all reachable. `m3-teaching` retains `A`'s pre-rotation approval count after `rotate_replace_A`, yielding depth-4 counterexample `approve_A → approve_B → rotate_replace_A → execute`.
+- **State Domain:** Single live proposal with `status ∈ {Live, Cancelled, Executed}`, initial active signer set `{A, B, C}` in membership epoch `0`, at most one signer rotation replacing any one of `A`, `B`, or `C` with `D` in epoch `1` (`{B, C, D}`, `{A, C, D}`, or `{A, B, D}`), per-signer approval epoch tracking (`voteEpochA..D ∈ {null, 0, 1}`), and a frozen execution-time snapshot (`execEpoch`, `execMembersMask`, `execVoteA..D`) for independent quorum recomputation.
+- **Transitions:** Signer approvals (`approve_A`, `approve_B`, `approve_C`, `approve_D`), signer rotations (`rotate_replace_A`, `rotate_replace_B`, `rotate_replace_C`), `cancel`, and `execute`.
+- **Invariant (`M3_QUALIFYING_QUORUM`):** Execution requires at least `2` **qualifying approvals**, where an approval qualifies if and only if **both** conditions hold at execution time:
+  1. The signer belongs to the **current active signer set** (`execMembersMask`), **and**
+  2. The approval was recorded in the **current membership epoch** (`voteEpoch == execEpoch`).
+- **Guarded vs. Teaching:**
+  - `m3-guarded` clears **all** prior-epoch approvals upon rotation (including approvals from retained active members) and requires `qualifyingVotes >= 2` to execute (`PASS`, `80` states, `120` transitions; epoch-0 execution, post-rotation execution with fresh epoch-1 approvals, and cancellation all remain reachable).
+  - `m3-teaching` retains epoch-0 approvals across rotation and checks only the raw stored approval count (`rawStoredVotes >= 2`). This yields the shortest depth-4 counterexample `approve_A → approve_B → rotate_replace_A → execute` (`FAIL`, `229` states, `302` transitions): after `rotate_replace_A`, the active signer set is `{B, C, D}` in epoch `1` with **2 stored approvals** (`A@0`, `B@0`), **1 historical approver who retains active membership** (`B`), and **0 current-epoch qualifying approvals** (`0 < 2`), violating `M3_QUALIFYING_QUORUM`.
 - **Assumptions & Exclusions:** Single proposal without concurrent proposal queues, dynamic threshold changes, PDA derivation, or CPI side effects.
 
 ---

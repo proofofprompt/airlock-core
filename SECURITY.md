@@ -2,7 +2,10 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in Airlock Core, please report it responsibly through **GitHub Security Advisories** ("Report a vulnerability" in the repository's Security tab) rather than opening a public issue.
+If you discover a security vulnerability in Airlock Core, please do **not** open a public issue. Report it privately via:
+
+- **Email:** `hello@airlocknine.com` (subject: `[SECURITY] airlock-core`)
+- **GitHub Security Advisories:** "Report a vulnerability" in the repository's **Security** tab (enabled for public releases)
 
 Please include:
 - Affected package or program path (`packages/*` or `solana/*`)

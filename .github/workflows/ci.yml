@@ -7,8 +7,8 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      run_mode_b_build:
-        description: "Fetch pinned toolchains and build/test Mode B authoring runtime"
+      run_source_rebuilds:
+        description: "Fetch pinned toolchains and verify Mode A clean-store rebuild + Mode B authoring build/test (Path C)"
         required: false
         default: false
         type: boolean
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate Core Packages & CLI Demo (Node 22)
+    name: Validate Distributed Artifacts & CLI Demos (Path B, Node 22)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -37,27 +37,30 @@ jobs:
       - name: Run repository hygiene check
         run: npm run hygiene
 
-      - name: Verify committed SHA-256 manifests
+      - name: Verify committed SHA-256 manifests (all 4 packages)
         run: |
           (cd packages/engine && sha256sum -c SHA256SUMS)
           (cd packages/evidence && sha256sum -c SHA256SUMS)
           (cd packages/snapshots && sha256sum -c SHA256SUMS)
+          (cd packages/authoring && sha256sum -c SHA256SUMS)
 
       - name: Run @al9/evidence tests
         run: npm run test:evidence
 
-      - name: Run @al9/engine tests
+      - name: Run @al9/engine artifact & oracle parity tests (Path B)
         run: npm run test:engine
 
       - name: Run @airlock-nine/snapshots tests
         run: npm run test:snapshots
 
-      - name: Run standalone CLI demo
-        run: npm run demo
+      - name: Run standalone CLI demos (M0 default + M3 multisig)
+        run: |
+          npm run demo
+          npm run demo:m3
 
-  mode-b-optional:
-    name: Optional Mode B Build & Test (Linux)
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_mode_b_build == true }}
+  source-rebuilds-optional:
+    name: Optional Source Reproduction — Mode A & Mode B (Path C, Linux)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_source_rebuilds == true }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -68,8 +71,16 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Fetch pinned toolchains
-        run: bash scripts/fetch-toolchains.sh
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Fetch pinned toolchains and Blood v0.0.24 source
+        run: bash scripts/fetch-toolchains.sh --with-source
+
+      - name: Verify Mode A clean-store byte-exact Blood rebuild
+        run: npm run test:engine:rebuild
 
       - name: Build Mode B compiler WASM and AL9VFS1 pack
         run: sh packages/authoring/scripts/build.sh

@@ -72,7 +72,7 @@ esac
 
 # Strictly outside the Git repository
 CACHE_ROOT="${AIRLOCK_TOOLCHAIN_CACHE:-${TMPDIR:-/tmp}/airlock-core-toolchains}"
-ARCHIVES_DIR="$CACHE_ROOT/archives"
+ARCHIVES_DIR="$CACHE_ROOT/downloads"
 BUILD_RUN_DIR="$CACHE_ROOT/authoring-build-$$"
 WS_DIR="$BUILD_RUN_DIR/ws"
 DIST_DIR="$PKG_DIR/dist"
@@ -81,29 +81,44 @@ trap 'rm -rf "$BUILD_RUN_DIR"' EXIT
 mkdir -p "$CACHE_ROOT" "$ARCHIVES_DIR" "$BUILD_RUN_DIR/tmp" "$BUILD_RUN_DIR/xdg" "$DIST_DIR"
 
 # Reuse toolchains if already populated by scripts/fetch-toolchains.sh or prior runs
-if [ -x "$CACHE_ROOT/blood-${BLOOD_VER}/blood" ]; then
+if [ -n "${BLOOD_BIN:-}" ] && [ -x "${BLOOD_BIN}" ]; then
+    BLOOD_DIR="$(dirname "$BLOOD_BIN")"
+elif [ -x "$CACHE_ROOT/blood-${BLOOD_VER}-${HOST_PLATFORM}/blood" ]; then
+    BLOOD_DIR="$CACHE_ROOT/blood-${BLOOD_VER}-${HOST_PLATFORM}"
+    BLOOD_BIN="$BLOOD_DIR/blood"
+elif [ -x "$CACHE_ROOT/blood-${BLOOD_VER}/blood" ]; then
     BLOOD_DIR="$CACHE_ROOT/blood-${BLOOD_VER}"
+    BLOOD_BIN="$BLOOD_DIR/blood"
 elif [ -x "$CACHE_ROOT/toolchains/blood-${BLOOD_VER}/blood" ]; then
     BLOOD_DIR="$CACHE_ROOT/toolchains/blood-${BLOOD_VER}"
+    BLOOD_BIN="$BLOOD_DIR/blood"
 else
-    BLOOD_DIR="$CACHE_ROOT/blood-${BLOOD_VER}"
+    BLOOD_DIR="$CACHE_ROOT/blood-${BLOOD_VER}-${HOST_PLATFORM}"
+    BLOOD_BIN="$BLOOD_DIR/blood"
 fi
-BLOOD_BIN="$BLOOD_DIR/blood"
 
-if [ -x "$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}/bin/wasm-ld" ]; then
+if [ -n "${WASI_SDK_DIR:-}" ] && [ -x "${WASI_SDK_DIR}/bin/wasm-ld" ]; then
+    WASI_DIR="$WASI_SDK_DIR"
+elif [ -x "$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}-${HOST_PLATFORM}/bin/wasm-ld" ]; then
+    WASI_DIR="$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}-${HOST_PLATFORM}"
+elif [ -x "$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}/bin/wasm-ld" ]; then
     WASI_DIR="$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}"
 elif [ -x "$CACHE_ROOT/toolchains/wasi-sdk-${WASI_SDK_VER}/bin/wasm-ld" ]; then
     WASI_DIR="$CACHE_ROOT/toolchains/wasi-sdk-${WASI_SDK_VER}"
 else
-    WASI_DIR="$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}"
+    WASI_DIR="$CACHE_ROOT/wasi-sdk-${WASI_SDK_VER}-${HOST_PLATFORM}"
 fi
 
-if [ -d "$CACHE_ROOT/upstream-blood-v${BLOOD_VER}/std" ]; then
+if [ -n "${BLOOD_SOURCE_DIR:-}" ] && [ -d "${BLOOD_SOURCE_DIR}/std" ]; then
+    UPSTREAM_DIR="$BLOOD_SOURCE_DIR"
+elif [ -d "$CACHE_ROOT/blood-src-${BLOOD_VER}/std" ]; then
+    UPSTREAM_DIR="$CACHE_ROOT/blood-src-${BLOOD_VER}"
+elif [ -d "$CACHE_ROOT/upstream-blood-v${BLOOD_VER}/std" ]; then
     UPSTREAM_DIR="$CACHE_ROOT/upstream-blood-v${BLOOD_VER}"
 elif [ -d "$CACHE_ROOT/blood-v${BLOOD_VER}-src/std" ]; then
     UPSTREAM_DIR="$CACHE_ROOT/blood-v${BLOOD_VER}-src"
 else
-    UPSTREAM_DIR="$CACHE_ROOT/upstream-blood-v${BLOOD_VER}"
+    UPSTREAM_DIR="$CACHE_ROOT/blood-src-${BLOOD_VER}"
 fi
 
 # 1. Download & verify pinned Blood v0.0.24 toolchain outside Git
@@ -188,7 +203,7 @@ Workspace {
 EOF
 
 echo "Building browser-compiler.wasm (--opt 3, 0 C stubs, 0 host imports)..."
-(cd "$WS_DIR" && "$BLOOD_BIN" --db "$BUILD_RUN_DIR/wasm-db" build browser-compiler --emit cdylib --target wasm32-unknown-unknown -o "$DIST_DIR/browser-compiler.wasm")
+(cd "$WS_DIR" && "$BLOOD_BIN" --db "$BUILD_RUN_DIR/wasm-db" build browser-compiler --opt 3 --emit cdylib --target wasm32-unknown-unknown -o "$DIST_DIR/browser-compiler.wasm")
 
 echo "Packing stdlib-verify-v0.0.24.vfs (404 unmodified files)..."
 node "$SCRIPT_DIR/pack_vfs.mjs" --mode full --upstream "$UPSTREAM_DIR" --out "$DIST_DIR/stdlib-verify-v0.0.24.vfs"

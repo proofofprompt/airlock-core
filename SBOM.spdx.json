@@ -2,8 +2,8 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "airlock-core-0.1.0-rc.1-sbom",
-  "documentNamespace": "https://github.com/proofofprompt/airlock-core/spdx/airlock-core-0.1.0-rc.1-2026-12-28",
+  "name": "airlock-core-0.1.0-sbom",
+  "documentNamespace": "https://github.com/proofofprompt/airlock-core/spdx/airlock-core-0.1.0-2026-12-28",
   "creationInfo": {
     "created": "2026-12-28T01:30:00Z",
     "creators": [

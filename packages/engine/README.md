@@ -8,18 +8,18 @@ Production Mode A finite-state verification engine compiled from pinned **Blood 
 
 ## 1. Curated Models (`dist/models/` & `dist/models-manifest.json`)
 
-Every WASM binary is compiled with `--opt z`, declares **`0` host imports (`imports: []`)**, enforces **`--max-memory=67108864` (`64 MiB`)**, and fits in `25.4–28.7 KiB` gzipped:
+Every WASM binary is compiled with `--opt z`, declares **`0` host imports (`imports: []`)**, enforces **`--max-memory=67108864` (`64 MiB`)**, and fits in `24.9–27.7 KiB` (`25.5–28.3 KB`) gzipped (`210.2 KiB` / `215.2 KB` total):
 
 | Model Key | Model | Variant | Expected Verdict | States / Edges / `maxStateDepth` (`rawVerifyDepth`) | Raw / Gzip-9 |
 |---|---|---|---|---|---:|
-| `m0-guarded` | M0 · Two-Door Airlock | `guarded` | `PASS` | `3` / `4` / `1` (`2`) | 66.0 / 25.4 KiB |
-| `m0-teaching` | M0 · Two-Door Airlock | `teaching` | `FAIL` (`M0_MUTUAL_EXCLUSION`, depth `2`: `00 → 10 → 11`) | `4` / `6` / `2` (`2`) | 66.0 / 25.4 KiB |
-| `m1-guarded` | M1 · Escrow Release | `guarded` | `PASS` (full release & full refund reachable) | `4` / `3` / `2` (`2`) | 68.3 / 26.4 KiB |
-| `m1-teaching` | M1 · Escrow Release | `teaching` | `FAIL` (`M1_MUTUAL_EXCLUSION`, depth `2`: `release_one → refund_remaining`) | `5` / `4` / `2` (`2`) | 68.3 / 26.4 KiB |
-| `m2-guarded` | M2 · Timelock Expiry | `guarded` | `PASS` (exact unlock, extension, auth B reachable) | `50` / `94` / `8` (`8`) | 72.8 / 27.7 KiB |
-| `m2-teaching` | M2 · Timelock Expiry | `teaching` | `FAIL` (`M2_UNLOCK_TIME`, depth `1`: `withdraw_by_A`, ticks never erase) | `13` / `16` / `2` (`1`) | 72.8 / 27.7 KiB |
-| `m3-guarded` | M3 · 2-of-3 Multisig | `guarded` | `PASS` (epoch-0, epoch-1 w/ D, cancel reachable) | `80` / `120` / `5` (`5`) | 75.7 / 28.7 KiB |
-| `m3-teaching` | M3 · 2-of-3 Multisig | `teaching` | `FAIL` (`M3_QUALIFYING_QUORUM`, depth `4`: `approve_A → approve_B → rotate_replace_A → execute`) | `229` / `302` / `5` (`4`) | 75.7 / 28.7 KiB |
+| `m0-guarded` | M0 · Two-Door Airlock | `guarded` | `PASS` | `3` / `4` / `1` (`2`) | 64.5 / 24.9 KiB |
+| `m0-teaching` | M0 · Two-Door Airlock | `teaching` | `FAIL` (`M0_MUTUAL_EXCLUSION`, depth `2`: `00 → 10 → 11`) | `4` / `6` / `2` (`2`) | 64.5 / 24.9 KiB |
+| `m1-guarded` | M1 · Escrow Release | `guarded` | `PASS` (full release & full refund reachable) | `4` / `3` / `2` (`2`) | 66.7 / 25.7 KiB |
+| `m1-teaching` | M1 · Escrow Release | `teaching` | `FAIL` (`M1_MUTUAL_EXCLUSION`, depth `2`: `release_one → refund_remaining`) | `5` / `4` / `2` (`2`) | 66.7 / 25.7 KiB |
+| `m2-guarded` | M2 · Timelock Expiry | `guarded` | `PASS` (exact unlock, extension, auth B reachable) | `50` / `94` / `8` (`8`) | 71.1 / 26.8 KiB |
+| `m2-teaching` | M2 · Timelock Expiry | `teaching` | `FAIL` (`M2_UNLOCK_TIME`, depth `1`: `withdraw_by_A`, ticks never erase) | `13` / `16` / `2` (`1`) | 71.1 / 26.8 KiB |
+| `m3-guarded` | M3 · 2-of-3 Multisig | `guarded` | `PASS` (epoch-0, epoch-1 w/ D, cancel reachable) | `80` / `120` / `5` (`5`) | 73.9 / 27.7 KiB |
+| `m3-teaching` | M3 · 2-of-3 Multisig | `teaching` | `FAIL` (`M3_QUALIFYING_QUORUM`, depth `4`: `approve_A → approve_B → rotate_replace_A → execute`, `0` epoch-1 qualifying votes) | `229` / `302` / `5` (`4`) | 73.9 / 27.7 KiB |
 
 ### Semantic Disclosures (`maxStateDepth` vs. `rawVerifyDepth`)
 - **Traversal & Check Timing:** FIFO BFS matching `pkg/verify 0.1.0` check-on-FIFO-dequeue semantics.

@@ -26,6 +26,6 @@ Initial open-source core release of Airlock Core.
 - **Experimental Solana Programs (`solana/`):**
   - Anchor `0.32.1` programs `airlock_registry` and `airlock_merkle_drop` (`audited: false`, `mainnetAuthorized: false`, Devnet/localnet only), localnet test suites, and wallet-free read-only Devnet inspectors.
 - **Documentation, Examples & Validation:**
-  - Standalone zero-dependency CLI demo (`examples/cli-demo/`).
-  - Curated public technical documentation under `docs/` (CC-BY-4.0).
-  - Clean-checkout validation (`scripts/validate.sh`), hygiene verification (`scripts/check-hygiene.mjs`), and GitHub Actions CI workflow (`.github/workflows/ci.yml`).
+  - Standalone zero-dependency CLI demos (`examples/cli-demo/demo.mjs` and `examples/cli-demo/m3-demo.mjs`).
+  - Curated public technical documentation under `docs/` (CC-BY-4.0, with embedded code snippets under Apache-2.0).
+  - Separated offline artifact validation (`scripts/validate-artifacts.sh` / `scripts/validate.sh`), source reproduction (`scripts/fetch-toolchains.sh`), hygiene verification (`scripts/check-hygiene.mjs`), and GitHub Actions CI workflow (`.github/workflows/ci.yml`).

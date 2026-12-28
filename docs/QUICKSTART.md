@@ -1,90 +1,84 @@
 # Quick Start Guide
 
-> Licensed under [CC-BY-4.0](../LICENSE-DOCS).
+> Licensed under [CC-BY-4.0](../LICENSE-DOCS). Code snippets embedded in this document are licensed under [Apache-2.0](../LICENSE).
 
-This guide walks through setting up a clean checkout of Airlock Core, running the standalone CLI demo, executing all package test suites, and optionally rebuilding WebAssembly binaries from source.
-
----
-
-## 1. Prerequisites
-
-### Core Runtime & Test Suites
-- **Node.js `>= 22.0.0`** (verified on `v22.20.0`+)
-- **Python `>= 3.9` (`3.11+` recommended)** — standard library only, used by `@al9/evidence` and `@al9/engine` tests for independent RFC 8785 JCS and BFS oracle cross-checks
-- **Standard POSIX shell (`bash` / `sh`) and `sha256sum` (or `shasum`)**
-- **Zero `npm install` required:** `@al9/engine`, `@al9/authoring`, `@al9/evidence`, `@airlock-nine/snapshots`, and `examples/cli-demo/` have **zero** third-party runtime npm dependencies.
+Airlock Core separates developer onboarding into three explicit workflows so you can inspect results offline in seconds, validate every committed artifact without downloading compilers, or reproduce WebAssembly binaries from pinned Blood source.
 
 ---
 
-## 2. Run the Standalone CLI Demo
+## Path A — Offline Demonstration (Node.js 22+ Only)
 
-From the repository root:
+Requires **Node.js `>= 22.0.0`** only. No `npm install`, no compiler downloads, no network access after checkout, no wallet, no API keys, and no backend services.
 
 ```bash
+# Default CLI demo: M0 two-door airlock verification + evidence replay + synthetic snapshot lookup
 npm run demo
-# Equivalent: node examples/cli-demo/demo.mjs
+
+# Flagship M3 multisig demo: 4-step stale-quorum counterexample + guarded PASS + evidence replay
+npm run demo:m3
 ```
 
-The CLI demo exercises three core packages end-to-end with zero external dependencies:
-1. Instantiates and verifies **M0 Guarded** (`PASS`) and **M0 Teaching** (`FAIL`) freestanding WebAssembly modules via `@al9/engine`.
-2. Constructs canonical `al9.evidence-bundle.v1` bundles, verifies RFC 8785 JCS SHA-256 digests, performs independent WASM step replay, and confirms shortest-path minimality via `@al9/evidence`.
-3. Loads and cryptographically verifies the synthetic snapshot (`packages/snapshots/dist/season-1-synthetic.snapshot.json`) and performs local in-memory Merkle v1 address lookups via `@airlock-nine/snapshots`.
+What each demonstration runs:
+- **`npm run demo`** (`examples/cli-demo/demo.mjs`): Verifies `m0-guarded` (`PASS`, 3 states / 4 edges) and `m0-teaching` (`FAIL`, 4 states / 6 edges, `open_inner → open_outer`), constructs and replays canonical `al9.evidence-bundle.v1` bundles, and verifies the synthetic Merkle v1 snapshot (`packages/snapshots/dist/season-1-synthetic.snapshot.json`).
+- **`npm run demo:m3`** (`examples/cli-demo/m3-demo.mjs`): Reproduces the canonical 4-step `M3_QUALIFYING_QUORUM` counterexample (`approve_A → approve_B → rotate_replace_A → execute`) on `m3-teaching` (229 states / 302 transitions; 2 stored approvals, 1 retained historical member `B`, 0 current-epoch qualifying approvals), verifies `m3-guarded` (`PASS`, 80 states / 120 transitions), and independently replays the evidence bundle.
 
 ---
 
-## 3. Run Per-Package Test Suites
+## Path B — Distributed Artifact Validation (Offline, Zero External Toolchains)
+
+Requires **Node.js `>= 22.0.0`**, **Python `>= 3.9`** (`3.11+` recommended, standard library only, for independent RFC 8785 JCS and BFS oracle cross-checks), and a POSIX shell with `sha256sum` (or `shasum -a 256` on macOS).
 
 ```bash
-# 1. Canonical evidence, strict JSON, RFC 8785 JCS & Mode A/B replay
-npm run test:evidence
-
-# 2. Mode A curated WASM engine, Python/JS BFS oracles & Worker protocol
-npm run test:engine
-
-# 3. Deterministic snapshot generator, Merkle v1 & 7-state eligibility client
-npm run test:snapshots
-
-# 4. Repository hygiene check (secrets, file sizes, legal files, private-ref scan)
-npm run hygiene
-
-# 5. Full clean-checkout validation (hygiene + all available test suites + CLI demo)
-npm run validate
+# Run complete Path B artifact validation (hygiene + 4 SHA256SUMS + all offline test suites + both CLI demos)
+npm run validate:artifacts
+# Equivalent: npm run validate
 ```
+
+Or run individual Path B checks:
+
+```bash
+npm run hygiene          # Secret, boundary, file-size, and legal-file checks
+npm run test:evidence    # @al9/evidence: strict JSON, RFC 8785 JCS, Mode A/B replay (28 tests)
+npm run test:engine      # @al9/engine: all 8 WASM modules, Python/JS oracles, M3 regression, Worker lifecycle (offline)
+npm run test:snapshots   # @airlock-nine/snapshots: deterministic Merkle v1 & eligibility client (9 tests)
+```
+
+> **Honest Coverage Boundary:** Path B validates all committed WASM binaries, manifests, checksums, oracles, evidence replay, and snapshot artifacts offline. It does **not** download Blood or rebuild `.wasm` binaries from `.blood` source — use Path C below for source reproduction.
 
 ---
 
-## 4. Optional: Building Mode B Binaries & Running `@al9/authoring` Tests
+## Path C — Complete Source Reproduction (Pinned Toolchains + Network)
 
-Because `browser-compiler.wasm` (`23.56 MiB` raw) and `stdlib-verify-v0.0.24.vfs` (`11.57 MiB` raw) exceed the `10 MiB` repository file-size hygiene limit, they are gitignored and not committed to Git.
-
-To fetch pinned toolchains (`blood 0.0.24`, `wasi-sdk-35.0`), rebuild the Mode B artifacts locally, verify their SHA-256 digests, and run the Mode B test suite:
+To download and SHA-256-verify pinned **Blood `v0.0.24`** (`pkg/verify 0.1.0`) and **`wasi-sdk-35.0`**, rebuild Mode A and Mode B WebAssembly binaries from source, and run the optional Mode B authoring test suite:
 
 ```bash
-# 1. Fetch pinned toolchains (see docs/REPRODUCIBILITY.md for exact pins)
-bash scripts/fetch-toolchains.sh
+# 1. Fetch & SHA-256-verify pinned Blood v0.0.24, wasi-sdk-35.0, and Blood v0.0.24 source (cached outside Git)
+bash scripts/fetch-toolchains.sh --with-source
 
-# 2. Build Mode B browser-compiler.wasm and stdlib-verify-v0.0.24.vfs
+# 2. Verify Mode A clean-store byte-exact Blood rebuild (plus full engine suite)
+npm run test:engine:rebuild
+
+# 3. Rebuild all 8 Mode A WASM modules from Blood source and verify SHA256SUMS
+(cd packages/engine && bash ./scripts/build.sh && sha256sum -c SHA256SUMS)
+
+# 4. Build Mode B browser-compiler.wasm & stdlib-verify-v0.0.24.vfs and run authoring tests
 sh packages/authoring/scripts/build.sh
-
-# 3. Run the Mode B test suite
 npm run test:authoring
 ```
 
-`npm run validate` automatically detects whether `packages/authoring/dist/browser-compiler.wasm` and `stdlib-verify-v0.0.24.vfs` are present and runs `test:authoring` when available.
-
 ---
 
-## 5. Optional: Experimental Solana Localnet Tests
+## Optional: Experimental Solana Localnet Tests
 
-If you have the pinned Rust (`1.86.0`), Agave/Solana CLI (`4.4.2`), and Anchor CLI (`0.32.1`) toolchains installed:
+If you have the pinned Rust (`1.86.0`), Agave/Solana CLI (`4.4.2`), and Anchor CLI (`0.32.1`) toolchains installed (Localnet / Devnet only; `audited: false`, `mainnetAuthorized: false`):
 
 ```bash
-# airlock_registry (local validator suite — zero Devnet writes)
+# airlock_registry (ephemeral local validator — zero Devnet writes)
 bash solana/clients/registry/test-local.sh
 
-# airlock_merkle_drop (Rust unit tests + local validator suite — zero Devnet writes)
+# airlock_merkle_drop (offline Rust unit tests + ephemeral local validator — zero Devnet writes)
 (cd solana/programs/airlock_merkle_drop && cargo test --offline)
 bash solana/clients/drop/test-local.sh
 ```
 
-See [docs/REPRODUCIBILITY.md](REPRODUCIBILITY.md) for full toolchain version pins and SHA-256 verification commands.
+See [docs/REPRODUCIBILITY.md](REPRODUCIBILITY.md) for supported OS/architectures, toolchain pins, cache layout, and SHA-256 digests.
