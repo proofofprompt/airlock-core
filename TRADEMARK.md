@@ -106,5 +106,6 @@ and are used solely for factual identification and attribution.
 
 ## 6. Inquiries
 
-For brand-use questions or permission requests, please open an inquiry through
-the official repository maintainers at `https://github.com/proofofprompt`.
+For brand-use questions or permission requests, please contact
+`hello@airlocknine.com` or open an inquiry through the official repository
+maintainers at `https://github.com/proofofprompt`.

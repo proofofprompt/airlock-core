@@ -276,8 +276,20 @@ await test("All 8 WASM modules instantiate with 0 imports and full structured me
   }
 });
 
+const RUN_SOURCE_REBUILD =
+  process.argv.includes("--with-source-rebuild") ||
+  process.env.AIRLOCK_TEST_SOURCE_REBUILD === "1";
+
 console.log("\n[2] Clean-Store Byte-Exact Rebuild Determinism");
 
+if (!RUN_SOURCE_REBUILD) {
+  console.log(
+    "  [SKIP] Clean-store Blood source rebuild requires pinned Blood v0.0.24 + wasi-sdk-35.0 (Path C)."
+  );
+  console.log(
+    "         Run 'npm run test:engine:rebuild' (or pass --with-source-rebuild) to verify byte-exact rebuild from source."
+  );
+} else {
 await test("Clean-store Blood rebuild produces byte-exact SHA-256 for m0-guarded and m3-teaching", () => {
   let bloodBin = process.env.BLOOD_BIN || "";
   let wasiDir = process.env.WASI_SDK_DIR || "";
@@ -368,6 +380,7 @@ await test("Clean-store Blood rebuild produces byte-exact SHA-256 for m0-guarded
     rmSync(detDir, { recursive: true, force: true });
   }
 });
+}
 
 console.log("\n[3] 100% Parity vs Independent Python & JS Oracles (Bounded-Edge Driver & pkg/verify 0.1.0)");
 
@@ -616,6 +629,74 @@ await test("M1/M2/M3 guarded negative guards enforced via WASM step/mask ABI", (
   const m3rot = stepModel(m3, m3ab, 4).nextStateId; // rotate_replace_A
   assert.equal(stepModel(m3, m3rot, 8).enabled, false); // stale votes cleared
   assert.equal(stepModel(m3, m3rot, 0).enabled, false); // replaced A denied
+});
+
+await test("M3 regression: distinguishes stored approvals (2), retained active historical member (1: B), and current-epoch qualifying approvals (0)", async () => {
+  const teaching = await runModelVerification(handlesByKey.get("m3-teaching"));
+  assert.equal(teaching.verdict, VERDICTS.FAIL);
+  assert.equal(teaching.discoveredStates, 229);
+  assert.equal(teaching.examinedEdges, 302);
+  assert.equal(teaching.violatedInvariantId, "M3_QUALIFYING_QUORUM");
+  assert.equal(teaching.witnessStepCount, 4);
+  assert.deepEqual(teaching.witnessActions, [
+    "approve_A",
+    "approve_B",
+    "rotate_replace_A",
+    "execute",
+  ]);
+
+  // Step 3 (after rotate_replace_A) and Step 4 (after execute):
+  // Active members = {B, C, D}, Epoch = 1, Stored = {A@0, B@0} (2),
+  // Historical approvers retaining membership = {B} (1),
+  // Current-epoch qualifying approvals = 0 (< 2 required).
+  const step3 = teaching.witness.steps[3];
+  assert.equal(step3.action, "rotate_replace_A");
+  assert.equal(step3.state.epoch, 1);
+  assert.deepEqual(step3.state.members, ["B", "C", "D"]);
+  const votes3 = {
+    A: step3.state.voteEpochA,
+    B: step3.state.voteEpochB,
+    C: step3.state.voteEpochC,
+    D: step3.state.voteEpochD,
+  };
+  const active3 = new Set(step3.state.members);
+  const stored3 = Object.entries(votes3).filter(([, ep]) => ep !== null).map(([s]) => s);
+  const retainedActive3 = stored3.filter((s) => active3.has(s));
+  const qualifying3 = stored3.filter((s) => active3.has(s) && votes3[s] === step3.state.epoch);
+  assert.deepEqual(stored3, ["A", "B"]);
+  assert.equal(stored3.length, 2);
+  assert.deepEqual(retainedActive3, ["B"]);
+  assert.equal(retainedActive3.length, 1);
+  assert.deepEqual(qualifying3, []);
+  assert.equal(qualifying3.length, 0);
+
+  const step4 = teaching.witness.steps[4];
+  assert.equal(step4.action, "execute");
+  assert.equal(step4.state.status, "Executed");
+  assert.equal(step4.state.execEpoch, 1);
+  assert.deepEqual(step4.state.execMembers, ["B", "C", "D"]);
+  assert.equal(step4.state.execVoteEpochA, 0);
+  assert.equal(step4.state.execVoteEpochB, 0);
+  assert.equal(step4.invariantHolds, false);
+
+  // Guarded model must pass (80 states / 120 transitions) and require 2 fresh epoch-1 approvals after rotation
+  const guarded = await runModelVerification(handlesByKey.get("m3-guarded"));
+  assert.equal(guarded.verdict, VERDICTS.PASS);
+  assert.equal(guarded.discoveredStates, 80);
+  assert.equal(guarded.examinedEdges, 120);
+  assert.equal(guarded.witness, null);
+
+  const gHandle = handlesByKey.get("m3-guarded");
+  const s1 = stepModel(gHandle, 0, 0).nextStateId; // approve_A (ep 0)
+  const s2 = stepModel(gHandle, s1, 1).nextStateId; // approve_B (ep 0)
+  const s3 = stepModel(gHandle, s2, 4).nextStateId; // rotate_replace_A -> ep 1, clears all votes
+  assert.equal(stepModel(gHandle, s3, 8).enabled, false); // 0 qualifying -> execute blocked
+  const s4 = stepModel(gHandle, s3, 1).nextStateId; // approve_B (ep 1) -> 1 qualifying
+  assert.equal(stepModel(gHandle, s4, 8).enabled, false); // 1 qualifying < 2 -> execute still blocked
+  const s5 = stepModel(gHandle, s4, 3).nextStateId; // approve_D (ep 1) -> 2 qualifying
+  const s6 = stepModel(gHandle, s5, 8); // execute -> enabled and invariant holds
+  assert.equal(s6.enabled, true);
+  assert.equal(gHandle.inst.exports.model_check_state(s6.nextStateId), 1);
 });
 
 console.log("\n[6] Worker Protocol v1 & EngineClient Lifecycle (Offline, Cancel, Late-Msg, Timeout, Fault, Recycle)");
