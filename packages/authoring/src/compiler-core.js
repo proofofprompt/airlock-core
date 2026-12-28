@@ -48,7 +48,7 @@ async function fetchOfflineFirst(url, cacheName = ARTIFACT_PINS.cacheName) {
     }
   }
   if (!resp) {
-    resp = await globalThis.fetch(url);
+    resp = await globalThis.fetch(url, { cache: "no-store" });
   }
   if (!resp || !resp.ok) {
     const status = resp ? resp.status : "NO_RESPONSE";
@@ -233,7 +233,7 @@ export class BloodAuthoringRuntime {
   async init({
     wasmBytes = null,
     wasmUrl = null,
-    expectedWasmSha256 = ARTIFACT_PINS.compilerWasm.sha256,
+    expectedWasmSha256 = ARTIFACT_PINS.compilerWasm.acceptedSha256s,
     vfsBytes = null,
     vfsUrl = null,
     expectedVfsSha256 = ARTIFACT_PINS.vfsPack.sha256,

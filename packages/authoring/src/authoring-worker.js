@@ -36,7 +36,7 @@ async function ensureInitialized(msg) {
     expectedWasmSha256:
       msg.expectedWasmSha256 !== undefined
         ? msg.expectedWasmSha256
-        : ARTIFACT_PINS.compilerWasm.sha256,
+        : ARTIFACT_PINS.compilerWasm.acceptedSha256s,
     vfsBytes: msg.vfsBytes || null,
     vfsUrl: msg.vfsUrl || null,
     expectedVfsSha256:
@@ -122,7 +122,7 @@ if (typeof self !== "undefined") {
           expectedWasmSha256:
             msg.expectedWasmSha256 !== undefined
               ? msg.expectedWasmSha256
-              : ARTIFACT_PINS.compilerWasm.sha256,
+              : ARTIFACT_PINS.compilerWasm.acceptedSha256s,
           vfsBytes: msg.vfsBytes || null,
           vfsUrl: msg.vfsUrl || null,
           expectedVfsSha256:

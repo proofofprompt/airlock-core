@@ -21,7 +21,7 @@ BLOOD_COMMIT="41b020de0f8213cccfbd1d538d937ca0eb4b9c1a"
 WASI_SDK_VER="35.0"
 
 PINNED_WASM_SHA_MACOS_ARM64="07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee"
-PINNED_WASM_SHA_LINUX_X86_64="2472645e6ce902212c82c8807036b0593f6b4a72a34cb3fca8732bfdb13b3fc0"
+PINNED_WASM_SHA_LINUX_X86_64="06f09d912c19a837b752021e4b00aec2f7db0e39ad0a62c50ffe2b405a3b85ff"
 PINNED_VFS_SHA="8cdaba3c28836fafe4186f1ca9e7dce1fffc8a480545c66f5b21f8694967e5df"
 
 sha256_file() {
@@ -71,7 +71,8 @@ case "${HOST_OS}:${HOST_ARCH}" in
 esac
 
 # Strictly outside the Git repository
-CACHE_ROOT="${AIRLOCK_TOOLCHAIN_CACHE:-${TMPDIR:-/tmp}/airlock-core-toolchains}"
+BASE_TMP="${TMPDIR:-/tmp}"
+CACHE_ROOT="${AIRLOCK_TOOLCHAIN_CACHE:-${BASE_TMP%/}/airlock-core-toolchains}"
 ARCHIVES_DIR="$CACHE_ROOT/downloads"
 BUILD_RUN_DIR="$CACHE_ROOT/authoring-build-$$"
 WS_DIR="$BUILD_RUN_DIR/ws"
@@ -187,6 +188,11 @@ export TMPDIR="$BUILD_RUN_DIR/tmp"
 echo "Host:      $HOST_PLATFORM"
 echo "Toolchain: $("$BLOOD_BIN" --version)"
 echo "Cache dir: $CACHE_ROOT"
+echo "WASI dir:  $WASI_DIR"
+if [ "$HOST_PLATFORM" = "linux-x86_64" ] && [ "$WASI_DIR" != "/tmp/airlock-core-toolchains/wasi-sdk-35.0-linux-x86_64" ]; then
+    echo "NOTE: WASI_DIR differs from canonical linux-x86_64 path (/tmp/airlock-core-toolchains/wasi-sdk-35.0-linux-x86_64)." >&2
+    echo "      Blood v0.0.24 folds clang --version InstalledDir into ThinLTO shard digests, which can alter the WASM SHA-256." >&2
+fi
 
 # 4. Assemble isolated compiler workspace outside Git and build --opt 3 browser-compiler.wasm
 mkdir -p "$WS_DIR/pkg"
@@ -213,9 +219,11 @@ node "$SCRIPT_DIR/pack_vfs.mjs" --mode full --upstream "$UPSTREAM_DIR" --out "$D
 # 5. Verify exact SHA-256 digests and zero host imports
 WASM_SHA=$(sha256_file "$DIST_DIR/browser-compiler.wasm")
 VFS_SHA=$(sha256_file "$DIST_DIR/stdlib-verify-v0.0.24.vfs")
+WASM_BYTES=$(wc -c < "$DIST_DIR/browser-compiler.wasm" | tr -d ' ')
+VFS_BYTES=$(wc -c < "$DIST_DIR/stdlib-verify-v0.0.24.vfs" | tr -d ' ')
 
-echo "browser-compiler.wasm      SHA-256: $WASM_SHA"
-echo "stdlib-verify-v0.0.24.vfs  SHA-256: $VFS_SHA"
+echo "browser-compiler.wasm      SHA-256: $WASM_SHA ($WASM_BYTES bytes)"
+echo "stdlib-verify-v0.0.24.vfs  SHA-256: $VFS_SHA ($VFS_BYTES bytes)"
 
 if [ "${ALLOW_SHA_DRIFT:-0}" != "1" ]; then
     if [ -n "$PINNED_WASM_SHA" ]; then
@@ -237,5 +245,43 @@ if (imports.length !== 0) {
 }
 console.log("Verified 0 host imports on browser-compiler.wasm.");
 ' "$DIST_DIR/browser-compiler.wasm"
+
+if [ -n "${BUILD_PROVENANCE_OUT:-}" ]; then
+    node --input-type=module -e '
+import fs from "node:fs";
+import path from "node:path";
+const outPath = process.argv[1];
+const record = {
+  schema: "al9.mode-b-build-provenance.v1",
+  builtAtUtc: new Date().toISOString(),
+  hostPlatform: process.argv[2],
+  bloodVersion: process.argv[3],
+  bloodCommit: process.argv[4],
+  bloodArchive: process.argv[5],
+  bloodArchiveSha256: process.argv[6],
+  wasiSdkVersion: process.argv[7],
+  wasiSdkArchive: process.argv[8],
+  wasiSdkArchiveSha256: process.argv[9],
+  wasiSdkDir: process.argv[10],
+  optimization: "--opt 3",
+  artifacts: {
+    browserCompilerWasm: {
+      bytes: Number(process.argv[11]),
+      sha256: process.argv[12],
+      expectedSha256: process.argv[13] || null,
+      hostImports: 0
+    },
+    stdlibVerifyVfs: {
+      bytes: Number(process.argv[14]),
+      sha256: process.argv[15],
+      expectedSha256: process.argv[16]
+    }
+  }
+};
+fs.mkdirSync(path.dirname(outPath), { recursive: true });
+fs.writeFileSync(outPath, JSON.stringify(record, null, 2) + "\n", "utf8");
+' "$BUILD_PROVENANCE_OUT" "$HOST_PLATFORM" "$BLOOD_VER" "$BLOOD_COMMIT" "$BLOOD_ARCHIVE" "$BLOOD_ARCHIVE_SHA" "$WASI_SDK_VER" "$WASI_ARCHIVE" "$WASI_ARCHIVE_SHA" "$WASI_DIR" "$WASM_BYTES" "$WASM_SHA" "$PINNED_WASM_SHA" "$VFS_BYTES" "$VFS_SHA" "$PINNED_VFS_SHA"
+    echo "Wrote build provenance record: $BUILD_PROVENANCE_OUT"
+fi
 
 echo "@al9/authoring build & verification succeeded."

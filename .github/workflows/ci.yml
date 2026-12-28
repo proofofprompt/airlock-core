@@ -59,12 +59,19 @@ jobs:
           npm run demo:m3
 
   source-rebuilds-optional:
-    name: Optional Source Reproduction — Mode A & Mode B (Path C, Linux)
+    name: Source Reproduction — Mode A & Mode B (Path C, Linux x86_64)
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_source_rebuilds == true }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Record candidate environment and commit
+        run: |
+          echo "Candidate SHA: $(git rev-parse HEAD)"
+          uname -a
+          cat /etc/os-release | grep PRETTY_NAME || true
+          nproc
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -82,8 +89,20 @@ jobs:
       - name: Verify Mode A clean-store byte-exact Blood rebuild
         run: npm run test:engine:rebuild
 
-      - name: Build Mode B compiler WASM and AL9VFS1 pack
+      - name: Build Mode B compiler WASM and AL9VFS1 pack (fail-closed SHA-256)
+        env:
+          BUILD_PROVENANCE_OUT: /tmp/mode-b-build-provenance.json
         run: sh packages/authoring/scripts/build.sh
 
-      - name: Run @al9/authoring tests
+      - name: Run @al9/authoring tests (30 tests, normal integrity enforcement)
         run: npm run test:authoring
+
+      - name: Display build provenance record
+        run: cat /tmp/mode-b-build-provenance.json
+
+      - name: Upload build provenance artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mode-b-build-provenance-linux-x86_64
+          path: /tmp/mode-b-build-provenance.json
+          retention-days: 30

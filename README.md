@@ -196,7 +196,7 @@ The optional `solana/` directory contains two Anchor `0.32.1` reference programs
 - Both programs are **experimental and unaudited** (`audited: false`).
 - **Localnet and Solana Devnet only** (`mainnetAuthorized: false`); no mainnet deployment is authorized.
 - No real rewards, distributions, or wallet connections are required to use Airlock Core.
-- Optional Node.js Solana client lockfiles (`solana/clients/*/package-lock.json`) transitively reference `rpc-websockets@9.3.10` (`LGPL-3.0-only`, via `@solana/web3.js@1.98.2`); it is never vendored into this repository and is completely separate from browser and core runtime packages.
+- Optional Node.js Solana client lockfiles (`solana/clients/*/package-lock.json`) transitively reference `rpc-websockets@9.3.10` (`LGPL-3.0-only`, via `@solana/web3.js@1.98.2`) and carry upstream `@coral-xyz/anchor@0.32.1` / `@solana/web3.js` v1 transitive advisories that require a future `@solana/kit` framework migration; none of these packages are vendored into this repository, and all four core runtime packages remain strictly zero-dependency.
 
 See [solana/README.md](solana/README.md) and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 

@@ -134,7 +134,7 @@
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2026 Anomaly",
       "primaryPackagePurpose": "APPLICATION",
-      "description": "Blood Programming Language, K2 compiler, BIR bytecode VM, and standard library (pinned v0.0.24, commit 41b020de0f8213cccfbd1d538d937ca0eb4b9c1a, store vintage #e480e909).",
+      "description": "Blood Programming Language, K2 compiler, BIR bytecode VM, and standard library (pinned v0.0.24, commit 41b020de0f8213cccfbd1d538d937ca0eb4b9c1a, store vintage #e480e909). Canonical Mode B browser-compiler.wasm SHA-256 digests: macos-arm64=07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee, linux-x86_64=06f09d912c19a837b752021e4b00aec2f7db0e39ad0a62c50ffe2b405a3b85ff.",
       "checksums": [
         {
           "algorithm": "SHA256",
