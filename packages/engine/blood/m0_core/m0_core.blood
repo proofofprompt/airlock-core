@@ -1,0 +1,463 @@
+/// Airlock Nine Mode A: M0 (Two-Door Airlock) finite-state model (`al9-engine-v1`).
+/// Uses official Blood `pkg/verify 0.1.0` and native bounded-edge BFS over `verify.Model<S, A>`.
+namespace m0_core;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct DoorState {
+    pub inner: bool,
+    pub outer: bool,
+}
+
+@derive(Eq, Copy, Show)
+pub enum DoorAction {
+    OpenInner,
+    OpenOuter,
+    CloseInner,
+    CloseOuter,
+}
+
+@derive(Copy)
+pub struct AirlockModel {
+    pub guarded: bool,
+}
+
+pub fn initial_state() -> DoorState {
+    DoorState { inner: false, outer: false }
+}
+
+pub fn state_code(s: DoorState) -> str {
+    if s.inner {
+        if s.outer { "11" } else { "10" }
+    } else {
+        if s.outer { "01" } else { "00" }
+    }
+}
+
+pub fn state_to_id(s: DoorState) -> u32 {
+    let hi: u32 = if s.inner { 2u32 } else { 0u32 }
+    let lo: u32 = if s.outer { 1u32 } else { 0u32 }
+    hi | lo
+}
+
+pub fn state_from_id(id: u32) -> Option<DoorState> {
+    if id > 3u32 {
+        return Option.None
+    }
+    Option.Some(DoorState {
+        inner: (id & 2u32) != 0u32,
+        outer: (id & 1u32) != 0u32,
+    })
+}
+
+pub fn action_id_of(a: DoorAction) -> u32 {
+    match a {
+        .OpenInner => 0u32,
+        .OpenOuter => 1u32,
+        .CloseInner => 2u32,
+        .CloseOuter => 3u32,
+    }
+}
+
+pub fn action_name_str(a: DoorAction) -> str {
+    match a {
+        .OpenInner => "open_inner",
+        .OpenOuter => "open_outer",
+        .CloseInner => "close_inner",
+        .CloseOuter => "close_outer",
+    }
+}
+
+pub fn action_from_id(id: u32) -> Option<DoorAction> {
+    if id == 0u32 { Option.Some(.OpenInner) }
+    else if id == 1u32 { Option.Some(.OpenOuter) }
+    else if id == 2u32 { Option.Some(.CloseInner) }
+    else if id == 3u32 { Option.Some(.CloseOuter) }
+    else { Option.None }
+}
+
+pub fn step_door(guarded: bool, s: DoorState, a: DoorAction) -> Option<DoorState> {
+    match a {
+        .OpenInner => {
+            if s.inner { return Option.None }
+            if guarded && s.outer { return Option.None }
+            Option.Some(DoorState { inner: true, outer: s.outer })
+        }
+        .OpenOuter => {
+            if s.outer { return Option.None }
+            if guarded && s.inner { return Option.None }
+            Option.Some(DoorState { inner: s.inner, outer: true })
+        }
+        .CloseInner => {
+            if !s.inner { return Option.None }
+            Option.Some(DoorState { inner: false, outer: s.outer })
+        }
+        .CloseOuter => {
+            if !s.outer { return Option.None }
+            Option.Some(DoorState { inner: s.inner, outer: false })
+        }
+    }
+}
+
+pub fn check_invariants_ok(s: DoorState) -> bool {
+    !(s.inner && s.outer)
+}
+
+impl verify.Named<DoorAction> for AirlockModel {
+    fn action_name(_m: AirlockModel, a: DoorAction) -> str {
+        action_name_str(a)
+    }
+}
+
+impl verify.Model<DoorState, DoorAction> for AirlockModel {
+    fn init(_m: AirlockModel, mut out: Vec<DoorState>) {
+        out.push(initial_state())
+    }
+
+    fn actions(m: AirlockModel, s: DoorState, mut out: Vec<DoorAction>) {
+        if !s.inner && (!m.guarded || !s.outer) {
+            out.push(.OpenInner)
+        }
+        if !s.outer && (!m.guarded || !s.inner) {
+            out.push(.OpenOuter)
+        }
+        if s.inner {
+            out.push(.CloseInner)
+        }
+        if s.outer {
+            out.push(.CloseOuter)
+        }
+    }
+
+    fn step(m: AirlockModel, s: DoorState, a: DoorAction) -> Option<DoorState> {
+        step_door(m.guarded, s, a)
+    }
+
+    fn check(_m: AirlockModel, s: DoorState, mut broken: Vec<verify.FailureId>) {
+        if s.inner && s.outer {
+            broken.push(verify.FailureId.invariant("no_both_open", verify.FailureKind.Custom("M0_MUTUAL_EXCLUSION")))
+        }
+    }
+}
+
+priv fn push_state_obj(mut out: std.bytes.Bytes, s: DoorState) {
+    out.push_str("{\"code\":")
+    common.push_json_escaped(mut out, state_code(s))
+    out.push_str(",\"inner\":")
+    common.push_bool(mut out, s.inner)
+    out.push_str(",\"outer\":")
+    common.push_bool(mut out, s.outer)
+    out.push_str("}")
+}
+
+priv fn push_witness_json(mut out: std.bytes.Bytes, guarded: bool, inv_id: str, fid: str, detail: str, steps: Vec<DoorAction>) {
+    out.push_str(",\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"witnessStepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"witnessActions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"witness\":{\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"failureId\":")
+    common.push_json_escaped(mut out, fid)
+    out.push_str(",\"detail\":")
+    common.push_json_escaped(mut out, detail)
+    out.push_str(",\"stepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"initialStateId\":0,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"actions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"steps\":[")
+    let cur = initial_state()
+    out.push_str("{\"step\":0,\"action\":null,\"actionId\":null,\"stateId\":")
+    out.push_u64(state_to_id(cur).to_u64())
+    out.push_str(",\"state\":")
+    push_state_obj(mut out, cur)
+    out.push_str(",\"invariantHolds\":")
+    common.push_bool(mut out, check_invariants_ok(cur))
+    out.push_str("}")
+    for i: u64 in 0..steps.len() {
+        let act: DoorAction = steps[i]
+        let nxt: DoorState = match step_door(guarded, cur, act) {
+            .Some(s2) => s2,
+            .None => cur,
+        }
+        cur = nxt
+        out.push_str(",{\"step\":")
+        out.push_u64(i + 1u64)
+        out.push_str(",\"action\":")
+        common.push_json_escaped(mut out, action_name_str(act))
+        out.push_str(",\"actionId\":")
+        out.push_u64(action_id_of(act).to_u64())
+        out.push_str(",\"stateId\":")
+        out.push_u64(state_to_id(cur).to_u64())
+        out.push_str(",\"state\":")
+        push_state_obj(mut out, cur)
+        out.push_str(",\"invariantHolds\":")
+        common.push_bool(mut out, check_invariants_ok(cur))
+        out.push_str("}")
+    }
+    out.push_str("]}")
+}
+
+pub fn run_metadata_json(guarded: bool) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(2048u64)
+    let mkey: str = if guarded { "m0-guarded" } else { "m0-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    out.push_str("{\"abiVersion\":\"al9-engine-v1\",\"compilerVersion\":\"0.0.24\",\"compilerCommit\":\"41b020de0f8213cccfbd1d538d937ca0eb4b9c1a\",\"verifyLibrary\":\"pkg/verify 0.1.0\",\"engine\":\"blood-pkg-verify\",\"modelKey\":")
+    common.push_json_escaped(mut out, mkey)
+    out.push_str(",\"modelId\":\"M0-two-door-airlock\",\"shortId\":\"M0\",\"title\":\"M0 · Two-Door Airlock\",\"variant\":")
+    common.push_json_escaped(mut out, variant)
+    out.push_str(",\"description\":")
+    if guarded {
+        common.push_json_escaped(mut out, "Two-door airlock interlock model (guarded). Opening either door requires the opposite door to be closed, enforcing mutual exclusion across all reachable states.")
+    } else {
+        common.push_json_escaped(mut out, "Two-door airlock teaching model (unguarded). Omits the opposite-door interlock guard so BFS discovers the shortest 2-step counterexample 00 -> 10 -> 11 violating mutual exclusion.")
+    }
+    out.push_str(",\"initialStateId\":0,\"stateIdDomainSize\":4,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"finiteDomains\":[{\"field\":\"inner\",\"type\":\"bool\",\"domain\":[false,true],\"initial\":false,\"role\":\"Inner airlock door open status (high bit in code)\"},{\"field\":\"outer\",\"type\":\"bool\",\"domain\":[false,true],\"initial\":false,\"role\":\"Outer airlock door open status (low bit in code)\"}]")
+    out.push_str(",\"actionOrder\":[\"open_inner\",\"open_outer\",\"close_inner\",\"close_outer\"]")
+    if guarded {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"open_inner\",\"guard\":\"!inner && !outer\",\"effect\":\"inner = true\"},{\"id\":1,\"action\":\"open_outer\",\"guard\":\"!outer && !inner\",\"effect\":\"outer = true\"},{\"id\":2,\"action\":\"close_inner\",\"guard\":\"inner\",\"effect\":\"inner = false\"},{\"id\":3,\"action\":\"close_outer\",\"guard\":\"outer\",\"effect\":\"outer = false\"}]")
+    } else {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"open_inner\",\"guard\":\"!inner (interlock omitted)\",\"effect\":\"inner = true\"},{\"id\":1,\"action\":\"open_outer\",\"guard\":\"!outer (interlock omitted)\",\"effect\":\"outer = true\"},{\"id\":2,\"action\":\"close_inner\",\"guard\":\"inner\",\"effect\":\"inner = false\"},{\"id\":3,\"action\":\"close_outer\",\"guard\":\"outer\",\"effect\":\"outer = false\"}]")
+    }
+    out.push_str(",\"assumptions\":[\"Two discrete boolean doors encoded in inner-then-outer bit order (00, 10, 01, 11).\",\"Only state-changing transitions are enabled; no-op actions are omitted.\",\"Doors actuate atomically one transition at a time.\"]")
+    out.push_str(",\"invariants\":[{\"id\":\"M0_MUTUAL_EXCLUSION\",\"formula\":\"!(inner && outer)\",\"description\":\"Both airlock doors must never be open simultaneously (no_both_open).\"}]")
+    if guarded {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"PASS\",\"discoveredStates\":3,\"examinedEdges\":4,\"maxStateDepth\":1,\"rawVerifyDepth\":2,\"summary\":\"Exhaustive PASS over 3 reachable states (00, 10, 01) and 4 directed edges at true max depth 1.\"}")
+    } else {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"FAIL\",\"violatedInvariantId\":\"M0_MUTUAL_EXCLUSION\",\"witnessStepCount\":2,\"witnessActions\":[\"open_inner\",\"open_outer\"],\"summary\":\"FAIL at depth 2 via 00 -> 10 -> 11 (open_inner, open_outer) violating M0_MUTUAL_EXCLUSION.\"}")
+    }
+    out.push_str(",\"knownLimitations\":[\"Models discrete boolean door states only; omits physical pressure sensors, mechanical latch timing, and actuator faults.\",\"Synthetic calibration model unrelated to deployed smart contracts.\"]")
+    out.push_str(",\"disclaimer\":")
+    common.push_json_escaped(mut out, common.synthetic_disclaimer())
+    out.push_str("}")
+    out
+}
+
+pub fn run_verify_json(guarded: bool, max_states_u32: u32, max_edges_u32: u32, max_depth_u32: u32) -> std.bytes.Bytes {
+    let model = AirlockModel { guarded }
+    let mkey: str = if guarded { "m0-guarded" } else { "m0-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    let out = std.bytes.Bytes.with_capacity(2048u64)
+
+    if max_edges_u32 != 0xFFFF_FFFFu32 {
+        let res = common.explore_bounded<AirlockModel, DoorState, DoorAction>(
+            mkey,
+            model,
+            max_states_u32.to_u64(),
+            max_edges_u32.to_u64(),
+            max_depth_u32.to_u64(),
+        )
+        let inner_open_reached: bool = false
+        let outer_open_reached: bool = false
+        for i: u64 in 0..res.states.len() {
+            let st: DoorState = res.states[i]
+            if st.inner && !st.outer { inner_open_reached = true }
+            if !st.inner && st.outer { outer_open_reached = true }
+        }
+        common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify-bounded", model_key: mkey, model_id: "M0-two-door-airlock", short_id: "M0", variant })
+        out.push_str(",\"verdict\":")
+        common.push_json_escaped(mut out, res.verdict)
+        out.push_str(",\"verifyProofKind\":")
+        common.push_json_escaped(mut out, res.proof_kind)
+        out.push_str(",\"terminationReason\":")
+        common.push_json_escaped(mut out, res.termination_reason)
+        out.push_str(",\"discoveredStates\":")
+        out.push_u64(res.discovered_states)
+        out.push_str(",\"examinedEdges\":")
+        out.push_u64(res.examined_edges)
+        out.push_str(",\"maxStateDepth\":")
+        out.push_u64(res.max_state_depth)
+        out.push_str(",\"rawVerifyDepth\":")
+        out.push_u64(res.raw_verify_depth)
+        out.push_str(",\"spaceExhausted\":")
+        common.push_bool(mut out, res.space_exhausted)
+        if res.verdict == "PASS" {
+            out.push_str(",\"positiveReachability\":{\"innerOpenOnly\":")
+            common.push_bool(mut out, inner_open_reached)
+            out.push_str(",\"outerOpenOnly\":")
+            common.push_bool(mut out, outer_open_reached)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        } else if res.verdict == "FAIL" {
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, res.violated_invariant, res.failure_id, res.detail, res.witness_steps)
+            out.push_str("}")
+        } else {
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        return out
+    }
+
+    // Unlimited max_edges path: invoke official pkg/verify 0.1.0 Spec.try_explore directly
+    let sp = verify.spec<AirlockModel, DoorState, DoorAction>(model)
+    let opt_states: Option<u64> = if max_states_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_states_u32.to_u64()) }
+    let opt_depth: Option<u64> = if max_depth_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_depth_u32.to_u64()) }
+    let opts = verify.ExploreOptions {
+        name: mkey.clone(),
+        max_states: opt_states,
+        max_depth: opt_depth,
+        deadlock: false,
+    }
+    let found = sp.try_explore(opts)
+    let states_len: u64 = found.space.states_len()
+    let edges_len: u64 = found.space.generated_edges()
+    let exhausted: bool = found.space.is_exhausted()
+
+    let max_state_depth: u64 = 0u64
+    let inner_open_reached: bool = false
+    let outer_open_reached: bool = false
+    for i: u64 in 0..states_len {
+        let sid: verify.StateId = std.arena.Ordinal.of(i)
+        let tr: Vec<DoorAction> = found.space.trace(sid)
+        if tr.len() > max_state_depth {
+            max_state_depth = tr.len()
+        }
+        match found.space.get_cloned(i) {
+            .Some(st) => {
+                if st.inner && !st.outer { inner_open_reached = true }
+                if !st.inner && st.outer { outer_open_reached = true }
+            }
+            .None => {}
+        }
+    }
+
+    common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify", model_key: mkey, model_id: "M0-two-door-airlock", short_id: "M0", variant })
+    match found.verdict {
+        .Proved { stats } => {
+            let raw_depth: u64 = match stats {
+                .Graph { depth, .. } => depth.to_u64(),
+                .Linear { .. } => 0u64,
+            }
+            out.push_str(",\"verdict\":\"PASS\",\"verifyProofKind\":\"Proved\",\"terminationReason\":\"EXHAUSTIVE\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(raw_depth)
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":{\"innerOpenOnly\":")
+            common.push_bool(mut out, inner_open_reached)
+            out.push_str(",\"outerOpenOnly\":")
+            common.push_bool(mut out, outer_open_reached)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Bounded { states, edges, depth, reason } => {
+            let reason_str: str = match reason {
+                .MaxStates => "MAX_STATES",
+                .MaxDepth => "MAX_DEPTH",
+            }
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Bounded\",\"terminationReason\":")
+            common.push_json_escaped(mut out, reason_str)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(depth.to_u64())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Violated { id, detail, witness, .. } => {
+            let steps: Vec<DoorAction> = match witness {
+                .Trace { steps, .. } => steps,
+                .Lasso { stem, .. } => stem,
+                .Edge { steps, .. } => steps,
+                .Tape { .. } => [],
+            }
+            let inv_id: str = match id.kind {
+                .Custom(label) => label,
+                _ => id.kind.text(),
+            }
+            out.push_str(",\"verdict\":\"FAIL\",\"verifyProofKind\":\"Violated\",\"terminationReason\":\"VIOLATION\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(steps.len())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, inv_id, id.text(), detail, steps)
+            out.push_str("}")
+        }
+        .Sampled { .. } => {
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Sampled\",\"terminationReason\":\"SAMPLED\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Unknown { detail, .. } => {
+            out.push_str(",\"verdict\":\"ERROR\",\"verifyProofKind\":\"Unknown\",\"terminationReason\":\"UNKNOWN\",\"detail\":")
+            common.push_json_escaped(mut out, detail)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+    }
+    out
+}
+
+pub fn step_by_id(guarded: bool, state_id: u32, action_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    let a = match action_from_id(action_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    match step_door(guarded, s, a) {
+        .Some(nxt) => state_to_id(nxt).to_i32(),
+        .None => -1i32,
+    }
+}
+
+pub fn check_state_by_id(state_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    if check_invariants_ok(s) { 1i32 } else { 0i32 }
+}
+
+pub fn actions_mask_by_id(guarded: bool, state_id: u32) -> u32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return 0u32,
+    }
+    let mask: u32 = 0u32
+    if !s.inner && (!guarded || !s.outer) { mask = mask | 1u32 }
+    if !s.outer && (!guarded || !s.inner) { mask = mask | 2u32 }
+    if s.inner { mask = mask | 4u32 }
+    if s.outer { mask = mask | 8u32 }
+    mask
+}

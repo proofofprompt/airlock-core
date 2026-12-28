@@ -1,0 +1,144 @@
+{
+  "schema": "al9.golden-merkle-v1",
+  "merkleVersion": "al9.merkle.v1",
+  "specification": "Airlock Merkle v1 — Leaf=SHA256(0x00||programId[32]||epochId_u64_le[8]||mint[32]||claimant[32]||amount_u64_le[8]); Parent=SHA256(0x01||min(L,R)||max(L,R)); promote odd final node unchanged.",
+  "cases": [
+    {
+      "name": "one_leaf",
+      "leafCount": 1,
+      "programId": "gJAueqaoDarWhQorYgVgPuNLdd2WRxbQsAwU6bDf2sc",
+      "programIdHex": "0a1111111111111111111111111111111111111111111111111111111111114b",
+      "epochId": "1",
+      "mint": "kTfzr9QYuiHMAjr8YxyJT6gMBA7fK12ZvZtQSPUppnb",
+      "mintHex": "0b22222222222222222222222222222222222222222222222222222222222278",
+      "root": "f4d44bc50b047d9c71a6b1b1dcaa5f870e680e67af39d7983065e5659b5847ae",
+      "layers": [
+        [
+          "f4d44bc50b047d9c71a6b1b1dcaa5f870e680e67af39d7983065e5659b5847ae"
+        ]
+      ],
+      "oddPromotionCheck": null,
+      "leaves": [
+        {
+          "index": 0,
+          "claimant": "26D2gQsiV2DYMcHiazCHiKDqRTfRhmHG7NUrFBxWpn1G",
+          "claimantHex": "103131313131313131313131313131313131313131313131313131313131316b",
+          "amount": "1000000",
+          "leafPreimageHex": "000a1111111111111111111111111111111111111111111111111111111111114b01000000000000000b22222222222222222222222222222222222222222222222222222222222278103131313131313131313131313131313131313131313131313131313131316b40420f0000000000",
+          "leafHash": "f4d44bc50b047d9c71a6b1b1dcaa5f870e680e67af39d7983065e5659b5847ae",
+          "proof": []
+        }
+      ]
+    },
+    {
+      "name": "two_leaf",
+      "leafCount": 2,
+      "programId": "gJAueqaoDarWhQorYgVgPuNLdd2WRxbQsAwU6bDf2sc",
+      "programIdHex": "0a1111111111111111111111111111111111111111111111111111111111114b",
+      "epochId": "1",
+      "mint": "kTfzr9QYuiHMAjr8YxyJT6gMBA7fK12ZvZtQSPUppnb",
+      "mintHex": "0b22222222222222222222222222222222222222222222222222222222222278",
+      "root": "78dd6cc2aa634a07807c3e6f183a8d405a4df41bfa4ba07e803eaf6e793a9ba5",
+      "layers": [
+        [
+          "f4d44bc50b047d9c71a6b1b1dcaa5f870e680e67af39d7983065e5659b5847ae",
+          "9fb901182bfbb50dfb66bb839bffa8705fd065ca1552a5f1faef2b4888c55a6d"
+        ],
+        [
+          "78dd6cc2aa634a07807c3e6f183a8d405a4df41bfa4ba07e803eaf6e793a9ba5"
+        ]
+      ],
+      "oddPromotionCheck": null,
+      "leaves": [
+        {
+          "index": 0,
+          "claimant": "26D2gQsiV2DYMcHiazCHiKDqRTfRhmHG7NUrFBxWpn1G",
+          "claimantHex": "103131313131313131313131313131313131313131313131313131313131316b",
+          "amount": "1000000",
+          "leafPreimageHex": "000a1111111111111111111111111111111111111111111111111111111111114b01000000000000000b22222222222222222222222222222222222222222222222222222222222278103131313131313131313131313131313131313131313131313131313131316b40420f0000000000",
+          "leafHash": "f4d44bc50b047d9c71a6b1b1dcaa5f870e680e67af39d7983065e5659b5847ae",
+          "proof": [
+            "9fb901182bfbb50dfb66bb839bffa8705fd065ca1552a5f1faef2b4888c55a6d"
+          ]
+        },
+        {
+          "index": 1,
+          "claimant": "3AgSX9DzUrwUd5LqerWuS6B2YmMBy5VgRnmprVf3PBF5",
+          "claimantHex": "2032323232323232323232323232323232323232323232323232323232323268",
+          "amount": "2500000",
+          "leafPreimageHex": "000a1111111111111111111111111111111111111111111111111111111111114b01000000000000000b222222222222222222222222222222222222222222222222222222222222782032323232323232323232323232323232323232323232323232323232323268a025260000000000",
+          "leafHash": "9fb901182bfbb50dfb66bb839bffa8705fd065ca1552a5f1faef2b4888c55a6d",
+          "proof": [
+            "f4d44bc50b047d9c71a6b1b1dcaa5f870e680e67af39d7983065e5659b5847ae"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "three_leaf",
+      "leafCount": 3,
+      "programId": "gJAueqaoDarWhQorYgVgPuNLdd2WRxbQsAwU6bDf2sc",
+      "programIdHex": "0a1111111111111111111111111111111111111111111111111111111111114b",
+      "epochId": "1",
+      "mint": "kTfzr9QYuiHMAjr8YxyJT6gMBA7fK12ZvZtQSPUppnb",
+      "mintHex": "0b22222222222222222222222222222222222222222222222222222222222278",
+      "root": "dd23c8fbf68902d6e9df4635f64299f5fc6043f438b4cefb26f806518af8ca99",
+      "layers": [
+        [
+          "f4d44bc50b047d9c71a6b1b1dcaa5f870e680e67af39d7983065e5659b5847ae",
+          "9fb901182bfbb50dfb66bb839bffa8705fd065ca1552a5f1faef2b4888c55a6d",
+          "b3c716a3901f8c6f3cb69e4d65f73d8710dbbceecd5c372b71b4dd1bdbc3bc37"
+        ],
+        [
+          "78dd6cc2aa634a07807c3e6f183a8d405a4df41bfa4ba07e803eaf6e793a9ba5",
+          "b3c716a3901f8c6f3cb69e4d65f73d8710dbbceecd5c372b71b4dd1bdbc3bc37"
+        ],
+        [
+          "dd23c8fbf68902d6e9df4635f64299f5fc6043f438b4cefb26f806518af8ca99"
+        ]
+      ],
+      "oddPromotionCheck": {
+        "level1Node0": "78dd6cc2aa634a07807c3e6f183a8d405a4df41bfa4ba07e803eaf6e793a9ba5",
+        "level1Node1PromotedUnchanged": "b3c716a3901f8c6f3cb69e4d65f73d8710dbbceecd5c372b71b4dd1bdbc3bc37",
+        "root": "dd23c8fbf68902d6e9df4635f64299f5fc6043f438b4cefb26f806518af8ca99"
+      },
+      "leaves": [
+        {
+          "index": 0,
+          "claimant": "26D2gQsiV2DYMcHiazCHiKDqRTfRhmHG7NUrFBxWpn1G",
+          "claimantHex": "103131313131313131313131313131313131313131313131313131313131316b",
+          "amount": "1000000",
+          "leafPreimageHex": "000a1111111111111111111111111111111111111111111111111111111111114b01000000000000000b22222222222222222222222222222222222222222222222222222222222278103131313131313131313131313131313131313131313131313131313131316b40420f0000000000",
+          "leafHash": "f4d44bc50b047d9c71a6b1b1dcaa5f870e680e67af39d7983065e5659b5847ae",
+          "proof": [
+            "9fb901182bfbb50dfb66bb839bffa8705fd065ca1552a5f1faef2b4888c55a6d",
+            "b3c716a3901f8c6f3cb69e4d65f73d8710dbbceecd5c372b71b4dd1bdbc3bc37"
+          ]
+        },
+        {
+          "index": 1,
+          "claimant": "3AgSX9DzUrwUd5LqerWuS6B2YmMBy5VgRnmprVf3PBF5",
+          "claimantHex": "2032323232323232323232323232323232323232323232323232323232323268",
+          "amount": "2500000",
+          "leafPreimageHex": "000a1111111111111111111111111111111111111111111111111111111111114b01000000000000000b222222222222222222222222222222222222222222222222222222222222782032323232323232323232323232323232323232323232323232323232323268a025260000000000",
+          "leafHash": "9fb901182bfbb50dfb66bb839bffa8705fd065ca1552a5f1faef2b4888c55a6d",
+          "proof": [
+            "f4d44bc50b047d9c71a6b1b1dcaa5f870e680e67af39d7983065e5659b5847ae",
+            "b3c716a3901f8c6f3cb69e4d65f73d8710dbbceecd5c372b71b4dd1bdbc3bc37"
+          ]
+        },
+        {
+          "index": 2,
+          "claimant": "4F9rMsaGUhfQtYPxiiqX9s8Dg52xEPi6kD4oToMZwaUx",
+          "claimantHex": "3033333333333333333333333333333333333333333333333333333333333369",
+          "amount": "5000000",
+          "leafPreimageHex": "000a1111111111111111111111111111111111111111111111111111111111114b01000000000000000b222222222222222222222222222222222222222222222222222222222222783033333333333333333333333333333333333333333333333333333333333369404b4c0000000000",
+          "leafHash": "b3c716a3901f8c6f3cb69e4d65f73d8710dbbceecd5c372b71b4dd1bdbc3bc37",
+          "proof": [
+            "78dd6cc2aa634a07807c3e6f183a8d405a4df41bfa4ba07e803eaf6e793a9ba5"
+          ]
+        }
+      ]
+    }
+  ]
+}

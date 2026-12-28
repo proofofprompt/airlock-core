@@ -1,0 +1,377 @@
+{
+  "schema": "airlock-nine.portable-export.v1",
+  "descriptor": {
+    "schema": "airlock-nine.model-descriptor.v1",
+    "id": "M0",
+    "name": "Hatch Lab",
+    "revision": "1.0.0",
+    "variant": "unguarded",
+    "semanticsVersion": "an-001-spec-0.1-blood-verify-0.0.24",
+    "sourcePath": "src/m0/core/m0_core.blood",
+    "sourceDigest": "43119c3ebb1b7fdfe885ab3538a454af9d3aabe73d75a19ade2204b069befd05",
+    "sourceFiles": {
+      "core": {
+        "path": "src/m0/core/m0_core.blood",
+        "sha256": "d26f692aa2fe7624ea800808c2ebf1c2c7ec3865a5673d1f87c9b4c60796accc"
+      },
+      "wrapper": {
+        "path": "src/m0/unguarded/unguarded.blood",
+        "sha256": "ff88bf1ce03ce807bb23d7e00aca2114ed5ee6a3ae91a99ecebe392fc2a9a7a9"
+      }
+    },
+    "finiteParameters": {
+      "doors": [
+        "inner",
+        "outer"
+      ],
+      "bitOrder": "inner_then_outer",
+      "domainSize": 4,
+      "guarded": false
+    },
+    "initialState": {
+      "code": "00",
+      "inner": false,
+      "outer": false
+    },
+    "actionOrder": [
+      "open_inner",
+      "open_outer",
+      "close_inner",
+      "close_outer"
+    ],
+    "invariantIds": [
+      "no_both_open"
+    ]
+  },
+  "manifest": {
+    "schema": "airlock-nine.build-entry.v1",
+    "modelId": "M0",
+    "variant": "unguarded",
+    "descriptorDigest": "e2eb1aee2760b10f986f995e700d0babef0cea941ff413b6c750217ea8cd9294",
+    "compiler": {
+      "name": "blood",
+      "version": "0.0.24",
+      "commit": "41b020de0f8213cccfbd1d538d937ca0eb4b9c1a",
+      "storeVintage": "#e480e909",
+      "archiveSha256": "092cfc0b1a1b47b59e237d0ccf419a0c39ccc57e2f88b348fea947490574fac7"
+    },
+    "wasmToolchain": {
+      "name": "wasi-sdk",
+      "version": "35.0",
+      "clangVersion": "23.1.6-wasi-sdk",
+      "lldVersion": "23.1.6",
+      "archiveSha256": "257b6c4cf1fa06006418c59e7c53a5ccf7d7020a8f18698ddef5550c17db3109"
+    },
+    "verifyLibrary": {
+      "name": "verify",
+      "version": "0.1.0",
+      "ref": "refs/tags/v0.0.24",
+      "commit": "41b020de0f8213cccfbd1d538d937ca0eb4b9c1a",
+      "lockHash": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+    },
+    "entry": "m0_unguarded.root",
+    "target": "wasm32-unknown-unknown",
+    "emit": "cdylib",
+    "flags": [
+      "--frozen",
+      "--emit",
+      "cdylib",
+      "--target",
+      "wasm32-unknown-unknown"
+    ],
+    "dependencyLockDigest": "58ddc273624b8ec774131a6ab264ba6d171bc7eea4c3101132b8f13bfe66bb20",
+    "sourcePath": "src/m0/core/m0_core.blood",
+    "modulePath": "build/m0-unguarded.wasm",
+    "wasmSha256": "61ea164ca82ff24c1a20b5b3cbcdcf9a665c6768e3741e58ec9b3a1e2e7ff5c3",
+    "wasmBytes": 87106,
+    "wasmGzipBytes": 28215,
+    "abiVersion": "an-r01-m0-v1",
+    "imports": [],
+    "exports": [
+      {
+        "name": "memory",
+        "kind": "memory"
+      },
+      {
+        "name": "__wasm_call_ctors",
+        "kind": "function"
+      },
+      {
+        "name": "blood_alloc",
+        "kind": "function"
+      },
+      {
+        "name": "blood_free",
+        "kind": "function"
+      },
+      {
+        "name": "__blood_last_trap_ptr",
+        "kind": "function"
+      },
+      {
+        "name": "m0_actions_mask",
+        "kind": "function"
+      },
+      {
+        "name": "m0_check_state",
+        "kind": "function"
+      },
+      {
+        "name": "m0_metadata",
+        "kind": "function"
+      },
+      {
+        "name": "m0_root",
+        "kind": "function"
+      },
+      {
+        "name": "m0_step",
+        "kind": "function"
+      },
+      {
+        "name": "m0_verify_run",
+        "kind": "function"
+      }
+    ]
+  },
+  "report": {
+    "schema": "airlock-nine.report.v1",
+    "verdict": "FAIL",
+    "descriptorDigest": "e2eb1aee2760b10f986f995e700d0babef0cea941ff413b6c750217ea8cd9294",
+    "buildDigest": "e3eaac2c9a8a8b24612bf94af2f846de43f84118201056e962f63146522e1292",
+    "limits": {
+      "maxStates": 100000,
+      "maxExaminedEdges": 1000000,
+      "maxDepth": null,
+      "maxMemoryBytes": 67108864,
+      "maxWallTimeMs": 5000,
+      "maxImportBytes": 1048576
+    },
+    "counts": {
+      "discoveredStates": 4,
+      "examinedEdges": 6,
+      "maxDepth": 2
+    },
+    "terminationReason": "VIOLATION_FOUND",
+    "witnessDigest": "99cbd8211542b196a6eea8ff03b8cf72b4d125f638887ecfff2da195e8811a2b"
+  },
+  "witness": {
+    "schema": "airlock-nine.witness.v1",
+    "descriptorDigest": "e2eb1aee2760b10f986f995e700d0babef0cea941ff413b6c750217ea8cd9294",
+    "buildDigest": "e3eaac2c9a8a8b24612bf94af2f846de43f84118201056e962f63146522e1292",
+    "initialState": {
+      "code": "00",
+      "inner": false,
+      "outer": false
+    },
+    "steps": [
+      {
+        "index": 1,
+        "action": "open_inner",
+        "args": {},
+        "resultingState": {
+          "code": "10",
+          "inner": true,
+          "outer": false
+        }
+      },
+      {
+        "index": 2,
+        "action": "open_outer",
+        "args": {},
+        "resultingState": {
+          "code": "11",
+          "inner": true,
+          "outer": true
+        }
+      }
+    ],
+    "violatedInvariantId": "no_both_open",
+    "stepCount": 2
+  },
+  "digests": {
+    "descriptorDigest": "e2eb1aee2760b10f986f995e700d0babef0cea941ff413b6c750217ea8cd9294",
+    "buildDigest": "e3eaac2c9a8a8b24612bf94af2f846de43f84118201056e962f63146522e1292",
+    "reportDigest": "feb6f2cfb3cdd92eec8135da748804ced25bf03ab4a46a68a5e0f9ace473bb47",
+    "witnessDigest": "99cbd8211542b196a6eea8ff03b8cf72b4d125f638887ecfff2da195e8811a2b",
+    "upstreamManifestDigest": "5f52bfba775fc42ca0c7af8adb460b0e1076ac15b82ff2903d5b223eaf103eb4"
+  },
+  "provenance": {
+    "engineMode": "blood-wasm",
+    "substantiatesBloodWitnessExtraction": true,
+    "fieldProvenance": {
+      "verdict": "native-blood",
+      "discoveredStates": "native-blood",
+      "examinedEdges": "native-blood",
+      "maxDepth": "native-blood-wrapper",
+      "terminationReason": "native-blood",
+      "witnessActions": "native-blood",
+      "witnessStates": "native-blood-wrapper",
+      "predecessorData": "native-blood",
+      "stepDiffs": "derived-js"
+    },
+    "notes": "REAL BLOOD WASM ARTIFACT (AN-R01-A, Blood v0.0.24 + pkg/verify 0.1.0): Verdict, discoveredStates, examinedEdges, terminationReason, reachableStates, and shortest witness action sequence ([\"open_inner\", \"open_outer\"] via Space.trace over private Space.arrivals) are extracted natively from Blood pkg/verify inside WASM. Witness intermediate states and true maxStateDepth are computed inside Blood WASM (m0_core.blood) over native Space.trace / step_door. Step diffs, independent transition replay, and BFS minimality proof are derived in JS."
+  },
+  "nonDeterministicObservation": {
+    "sourceLane": "AN-R01-A",
+    "upstreamManifestDigest": "5f52bfba775fc42ca0c7af8adb460b0e1076ac15b82ff2903d5b223eaf103eb4",
+    "wasmMemoryPages": 18,
+    "wasmMemoryBytes": 1179648,
+    "rawBloodMetadata": {
+      "abiVersion": "an-r01-m0-v1",
+      "compilerVersion": "0.0.24",
+      "engine": "blood-pkg-verify",
+      "modelId": "M0",
+      "variant": "unguarded",
+      "initialState": {
+        "code": "00",
+        "inner": false,
+        "outer": false
+      },
+      "actionOrder": [
+        "open_inner",
+        "open_outer",
+        "close_inner",
+        "close_outer"
+      ],
+      "invariants": [
+        "no_both_open"
+      ]
+    },
+    "rawBloodOutput": {
+      "abiVersion": "an-r01-m0-v1",
+      "compilerVersion": "0.0.24",
+      "engine": "blood-pkg-verify",
+      "modelId": "M0",
+      "variant": "unguarded",
+      "verdict": "FAIL",
+      "verifyProofKind": "Violated",
+      "terminationReason": "VIOLATION",
+      "discoveredStates": 4,
+      "examinedEdges": 6,
+      "maxStateDepth": 2,
+      "rawVerifyDepth": 2,
+      "spaceExhausted": false,
+      "witness": {
+        "violatedInvariant": "no_both_open",
+        "failureId": "m0_unguarded both_doors_open custom:no_both_open",
+        "detail": "m0_unguarded breaks both_doors_open custom:no_both_open after 2 steps",
+        "stepCount": 2,
+        "initialState": {
+          "code": "00",
+          "inner": false,
+          "outer": false
+        },
+        "actions": [
+          "open_inner",
+          "open_outer"
+        ],
+        "steps": [
+          {
+            "step": 0,
+            "action": null,
+            "state": {
+              "code": "00",
+              "inner": false,
+              "outer": false
+            },
+            "invariantHolds": true
+          },
+          {
+            "step": 1,
+            "action": "open_inner",
+            "state": {
+              "code": "10",
+              "inner": true,
+              "outer": false
+            },
+            "invariantHolds": true
+          },
+          {
+            "step": 2,
+            "action": "open_outer",
+            "state": {
+              "code": "11",
+              "inner": true,
+              "outer": true
+            },
+            "invariantHolds": false
+          }
+        ]
+      },
+      "reachableStates": [
+        {
+          "id": 0,
+          "code": "00",
+          "inner": false,
+          "outer": false,
+          "depth": 0,
+          "trace": []
+        },
+        {
+          "id": 1,
+          "code": "10",
+          "inner": true,
+          "outer": false,
+          "depth": 1,
+          "trace": [
+            "open_inner"
+          ]
+        },
+        {
+          "id": 2,
+          "code": "01",
+          "inner": false,
+          "outer": true,
+          "depth": 1,
+          "trace": [
+            "open_outer"
+          ]
+        },
+        {
+          "id": 3,
+          "code": "11",
+          "inner": true,
+          "outer": true,
+          "depth": 2,
+          "trace": [
+            "open_inner",
+            "open_outer"
+          ]
+        }
+      ]
+    },
+    "bloodStepParityAudit": {
+      "allMatch": true,
+      "checkedTransitions": 16,
+      "checkedInvariants": 4,
+      "checkedMasks": 4,
+      "outOfDomainChecksPassed": true,
+      "mismatches": []
+    },
+    "spec4Comparison": {
+      "verdictMatch": true,
+      "discoveredStatesMatch": true,
+      "examinedEdgesMatch": false,
+      "maxStateDepthMatch": true,
+      "rawVerifyDepthMatchesSpec4": true,
+      "witnessActionsMatch": true,
+      "oracleCounts": {
+        "discoveredStates": 4,
+        "examinedEdges": 3,
+        "maxDepth": 2
+      },
+      "bloodCounts": {
+        "discoveredStates": 4,
+        "examinedEdges": 6,
+        "maxStateDepth": 2,
+        "rawVerifyDepth": 2
+      },
+      "documentedPkgVerifyNuances": [
+        "pkg/verify/space.blood:674 checks Model.check on FIFO pop (not enqueue), so M0 unguarded examines 6 edges vs 3 under SPEC §4 check-on-enqueue while finding identical 4 states, depth 2, and shortest canonical witness 00 -> 10 -> 11.",
+        "pkg/verify/space.blood:699 updates ProofStats.Graph.depth (rawVerifyDepth) on revisit edges, yielding rawVerifyDepth=2 on M0 guarded; m0_core.blood derives true maxStateDepth=1 inside Blood WASM via max(Space.trace(sid).len()).",
+        "pkg/verify ExploreOptions natively supports max_states, max_depth, and deadlock, NOT a built-in max_edges cap."
+      ]
+    }
+  }
+}

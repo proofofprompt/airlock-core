@@ -1,0 +1,16 @@
+[toolchain]
+anchor_version = "0.32.1"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+airlock_merkle_drop = "3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9n6uxW"
+
+[programs.devnet]
+airlock_merkle_drop = "3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9n6uxW"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"

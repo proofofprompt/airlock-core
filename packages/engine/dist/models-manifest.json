@@ -1,0 +1,1644 @@
+{
+  "schema": "al9.models-manifest.v1",
+  "engineVersion": "1.0.0",
+  "abiVersion": "al9-engine-v1",
+  "pins": {
+    "bloodTag": "v0.0.24",
+    "bloodCommit": "41b020de0f8213cccfbd1d538d937ca0eb4b9c1a",
+    "bloodVersionString": "blood 0.0.24 (store vintage #e480e909)",
+    "verifyPackage": "verify 0.1.0",
+    "verifyLockHash": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+    "packageLockSha256": "58ddc273624b8ec774131a6ab264ba6d171bc7eea4c3101132b8f13bfe66bb20",
+    "wasiSdk": "wasi-sdk-35 (23.1.6-wasi-sdk, LLD 23.1.6)",
+    "wasmLink": {
+      "target": "wasm32-unknown-unknown",
+      "emit": "cdylib",
+      "optLevel": "z",
+      "maxMemoryBytes": 67108864,
+      "maxMemoryPages": 1024,
+      "linkerFlag": "--max-memory=67108864",
+      "hostImportsRequired": 0
+    }
+  },
+  "operationalLimits": {
+    "defaultMaxStates": 100000,
+    "defaultMaxEdges": 1000000,
+    "defaultWallTimeMs": 5000,
+    "workerRecycleMemoryBytes": 16777216,
+    "hardWasmMemoryBytes": 67108864
+  },
+  "models": [
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m0-guarded",
+      "modelId": "M0-two-door-airlock",
+      "shortId": "M0",
+      "title": "M0 · Two-Door Airlock",
+      "variant": "guarded",
+      "description": "Two-door airlock interlock model (guarded). Opening either door requires the opposite door to be closed, enforcing mutual exclusion across all reachable states.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 4,
+      "initialState": {
+        "code": "00",
+        "inner": false,
+        "outer": false
+      },
+      "finiteDomains": [
+        {
+          "field": "inner",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Inner airlock door open status (high bit in code)"
+        },
+        {
+          "field": "outer",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Outer airlock door open status (low bit in code)"
+        }
+      ],
+      "actionOrder": [
+        "open_inner",
+        "open_outer",
+        "close_inner",
+        "close_outer"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "open_inner",
+          "guard": "!inner && !outer",
+          "effect": "inner = true"
+        },
+        {
+          "id": 1,
+          "action": "open_outer",
+          "guard": "!outer && !inner",
+          "effect": "outer = true"
+        },
+        {
+          "id": 2,
+          "action": "close_inner",
+          "guard": "inner",
+          "effect": "inner = false"
+        },
+        {
+          "id": 3,
+          "action": "close_outer",
+          "guard": "outer",
+          "effect": "outer = false"
+        }
+      ],
+      "assumptions": [
+        "Two discrete boolean doors encoded in inner-then-outer bit order (00, 10, 01, 11).",
+        "Only state-changing transitions are enabled; no-op actions are omitted.",
+        "Doors actuate atomically one transition at a time."
+      ],
+      "invariants": [
+        {
+          "id": "M0_MUTUAL_EXCLUSION",
+          "formula": "!(inner && outer)",
+          "description": "Both airlock doors must never be open simultaneously (no_both_open)."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "PASS",
+        "discoveredStates": 3,
+        "examinedEdges": 4,
+        "maxStateDepth": 1,
+        "rawVerifyDepth": 2,
+        "summary": "Exhaustive PASS over 3 reachable states (00, 10, 01) and 4 directed edges at true max depth 1."
+      },
+      "knownLimitations": [
+        "Models discrete boolean door states only; omits physical pressure sensors, mechanical latch timing, and actuator faults.",
+        "Synthetic calibration model unrelated to deployed smart contracts."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m0_core/m0_core.blood",
+        "blood/m0_guarded/m0_guarded.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m0_core/m0_core.blood": "b40f2a3f14b9468778694f62cc02c1d4339a21a6bd4d95a844a0500be9384ac1",
+        "blood/m0_guarded/m0_guarded.blood": "260ce539d1652a080d0717231cd7f05f45221d9bf6d5617abe8d6a819e026979"
+      },
+      "sourceBundleSha256": "28c10949d8c9cd062303baa9e051b8c828355155e8079d73ecbbb7e859c43cc0",
+      "wasmPath": "dist/models/m0-guarded.wasm",
+      "wasmBytes": 66006,
+      "wasmGzipBytes": 25360,
+      "wasmSha256": "bdc1204489afe72a23f9f57aa4fedc275318cad0f50deb06ded5062d4e42528e",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "c662642924a1ccc9504edb7ff78341689b697698fcf7c2b35597c33aafc26174"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m0-teaching",
+      "modelId": "M0-two-door-airlock",
+      "shortId": "M0",
+      "title": "M0 · Two-Door Airlock",
+      "variant": "teaching",
+      "description": "Two-door airlock teaching model (unguarded). Omits the opposite-door interlock guard so BFS discovers the shortest 2-step counterexample 00 -> 10 -> 11 violating mutual exclusion.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 4,
+      "initialState": {
+        "code": "00",
+        "inner": false,
+        "outer": false
+      },
+      "finiteDomains": [
+        {
+          "field": "inner",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Inner airlock door open status (high bit in code)"
+        },
+        {
+          "field": "outer",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Outer airlock door open status (low bit in code)"
+        }
+      ],
+      "actionOrder": [
+        "open_inner",
+        "open_outer",
+        "close_inner",
+        "close_outer"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "open_inner",
+          "guard": "!inner (interlock omitted)",
+          "effect": "inner = true"
+        },
+        {
+          "id": 1,
+          "action": "open_outer",
+          "guard": "!outer (interlock omitted)",
+          "effect": "outer = true"
+        },
+        {
+          "id": 2,
+          "action": "close_inner",
+          "guard": "inner",
+          "effect": "inner = false"
+        },
+        {
+          "id": 3,
+          "action": "close_outer",
+          "guard": "outer",
+          "effect": "outer = false"
+        }
+      ],
+      "assumptions": [
+        "Two discrete boolean doors encoded in inner-then-outer bit order (00, 10, 01, 11).",
+        "Only state-changing transitions are enabled; no-op actions are omitted.",
+        "Doors actuate atomically one transition at a time."
+      ],
+      "invariants": [
+        {
+          "id": "M0_MUTUAL_EXCLUSION",
+          "formula": "!(inner && outer)",
+          "description": "Both airlock doors must never be open simultaneously (no_both_open)."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "FAIL",
+        "violatedInvariantId": "M0_MUTUAL_EXCLUSION",
+        "witnessStepCount": 2,
+        "witnessActions": [
+          "open_inner",
+          "open_outer"
+        ],
+        "summary": "FAIL at depth 2 via 00 -> 10 -> 11 (open_inner, open_outer) violating M0_MUTUAL_EXCLUSION."
+      },
+      "knownLimitations": [
+        "Models discrete boolean door states only; omits physical pressure sensors, mechanical latch timing, and actuator faults.",
+        "Synthetic calibration model unrelated to deployed smart contracts."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m0_core/m0_core.blood",
+        "blood/m0_teaching/m0_teaching.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m0_core/m0_core.blood": "b40f2a3f14b9468778694f62cc02c1d4339a21a6bd4d95a844a0500be9384ac1",
+        "blood/m0_teaching/m0_teaching.blood": "08493930b37391dad0ee3d1230fb03213c4cc79a97333d51e9d2c761dbe72176"
+      },
+      "sourceBundleSha256": "ce00c1a84f9786d20948a22917759a07ec873975ac96d065a7722f0c2ca97a66",
+      "wasmPath": "dist/models/m0-teaching.wasm",
+      "wasmBytes": 66004,
+      "wasmGzipBytes": 25365,
+      "wasmSha256": "e2cf78a9ab01face3dc6b320a918ec949f290089234806d3b47db1a9a44f66cd",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "a20362a06eb352b9ca714b1ab25e7f3d66489d4e76d364351186c51dacb1677b"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m1-guarded",
+      "modelId": "M1-escrow-release",
+      "shortId": "M1",
+      "title": "M1 · Escrow Release",
+      "variant": "guarded",
+      "description": "Two-unit funded escrow release/refund model (guarded). Cross-exclusion guards forbid mixing release and refund outcomes while conserving total funded units and freezing terminal states.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 108,
+      "initialState": {
+        "refunded": false,
+        "refundedUnits": 0,
+        "released": false,
+        "releasedUnits": 0,
+        "remainingUnits": 2
+      },
+      "finiteDomains": [
+        {
+          "field": "remainingUnits",
+          "type": "u8",
+          "domain": [
+            0,
+            1,
+            2
+          ],
+          "initial": 2,
+          "role": "Unsettled escrow balance"
+        },
+        {
+          "field": "releasedUnits",
+          "type": "u8",
+          "domain": [
+            0,
+            1,
+            2
+          ],
+          "initial": 0,
+          "role": "Cumulative units released to beneficiary"
+        },
+        {
+          "field": "refundedUnits",
+          "type": "u8",
+          "domain": [
+            0,
+            1,
+            2
+          ],
+          "initial": 0,
+          "role": "Cumulative units refunded to depositor"
+        },
+        {
+          "field": "released",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Historical flag: any release occurred"
+        },
+        {
+          "field": "refunded",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Historical flag: any refund occurred"
+        }
+      ],
+      "actionOrder": [
+        "release_one",
+        "refund_remaining"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "release_one",
+          "guard": "remainingUnits > 0 && !refunded",
+          "effect": "remainingUnits -= 1; releasedUnits += 1; released = true"
+        },
+        {
+          "id": 1,
+          "action": "refund_remaining",
+          "guard": "remainingUnits > 0 && !released",
+          "effect": "refundedUnits += remainingUnits; remainingUnits = 0; refunded = true"
+        }
+      ],
+      "assumptions": [
+        "Funded escrow starts with 2 abstract units.",
+        "release_one executes under modeled beneficiary authorization and refund_remaining under modeled depositor authorization.",
+        "Release and refund outcomes are mutually exclusive by product specification.",
+        "Terminal states (remainingUnits == 0) disable all further transitions."
+      ],
+      "invariants": [
+        {
+          "id": "M1_MUTUAL_EXCLUSION",
+          "formula": "!(released && refunded)",
+          "description": "Release and refund outcomes are mutually exclusive."
+        },
+        {
+          "id": "M1_NONNEGATIVE",
+          "formula": "remainingUnits >= 0 && releasedUnits >= 0 && refundedUnits >= 0",
+          "description": "All abstract balances remain nonnegative."
+        },
+        {
+          "id": "M1_CONSERVATION",
+          "formula": "remainingUnits + releasedUnits + refundedUnits == 2",
+          "description": "Total funded escrow units are conserved across every transition."
+        },
+        {
+          "id": "M1_FLAG_CONSISTENCY",
+          "formula": "(released == (releasedUnits > 0)) && (refunded == (refundedUnits > 0))",
+          "description": "Historical flags always agree with cumulative unit counters."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "PASS",
+        "discoveredStates": 4,
+        "examinedEdges": 3,
+        "maxStateDepth": 2,
+        "rawVerifyDepth": 2,
+        "summary": "Exhaustive PASS over 4 reachable states and 3 edges; both full release (0,2,0,T,F) and full refund (0,0,2,F,T) are reachable."
+      },
+      "knownLimitations": [
+        "Protocols that legitimately refund unfilled portions after a partial release are explicitly excluded from this model's safety claim.",
+        "Abstracts away Solana token accounts, SPL transfer CPIs, arithmetic widths, and deployed bytecode."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m1_core/m1_core.blood",
+        "blood/m1_guarded/m1_guarded.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m1_core/m1_core.blood": "2dd32848bff8161f0f345d78b27abd48576fda5f1436804b0b0acbe9a2bd5655",
+        "blood/m1_guarded/m1_guarded.blood": "8d208fb6095336d0077d3be8f0585535a21d4964cc119e6869b497730ebcf55d"
+      },
+      "sourceBundleSha256": "157b710514c57ae4545f2bc43e2ce109557a3bd0a449373c886de6ee7a8ec0e0",
+      "wasmPath": "dist/models/m1-guarded.wasm",
+      "wasmBytes": 68345,
+      "wasmGzipBytes": 26362,
+      "wasmSha256": "bafbc087e20dac1ae03d16324da904316ba6667f97716f94f21f7c1e325371ae",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "b30e8f79401cca8736fb4b362076e644b8068eea9c6104ac9af4a302fc362bba"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m1-teaching",
+      "modelId": "M1-escrow-release",
+      "shortId": "M1",
+      "title": "M1 · Escrow Release",
+      "variant": "teaching",
+      "description": "Two-unit escrow teaching model (unguarded). Omits cross-exclusion guards between release_one and refund_remaining so BFS finds the shortest 2-step mixed-settlement counterexample.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 108,
+      "initialState": {
+        "refunded": false,
+        "refundedUnits": 0,
+        "released": false,
+        "releasedUnits": 0,
+        "remainingUnits": 2
+      },
+      "finiteDomains": [
+        {
+          "field": "remainingUnits",
+          "type": "u8",
+          "domain": [
+            0,
+            1,
+            2
+          ],
+          "initial": 2,
+          "role": "Unsettled escrow balance"
+        },
+        {
+          "field": "releasedUnits",
+          "type": "u8",
+          "domain": [
+            0,
+            1,
+            2
+          ],
+          "initial": 0,
+          "role": "Cumulative units released to beneficiary"
+        },
+        {
+          "field": "refundedUnits",
+          "type": "u8",
+          "domain": [
+            0,
+            1,
+            2
+          ],
+          "initial": 0,
+          "role": "Cumulative units refunded to depositor"
+        },
+        {
+          "field": "released",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Historical flag: any release occurred"
+        },
+        {
+          "field": "refunded",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Historical flag: any refund occurred"
+        }
+      ],
+      "actionOrder": [
+        "release_one",
+        "refund_remaining"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "release_one",
+          "guard": "remainingUnits > 0 (cross-exclusion omitted)",
+          "effect": "remainingUnits -= 1; releasedUnits += 1; released = true"
+        },
+        {
+          "id": 1,
+          "action": "refund_remaining",
+          "guard": "remainingUnits > 0 (cross-exclusion omitted)",
+          "effect": "refundedUnits += remainingUnits; remainingUnits = 0; refunded = true"
+        }
+      ],
+      "assumptions": [
+        "Funded escrow starts with 2 abstract units.",
+        "release_one executes under modeled beneficiary authorization and refund_remaining under modeled depositor authorization.",
+        "Release and refund outcomes are mutually exclusive by product specification.",
+        "Terminal states (remainingUnits == 0) disable all further transitions."
+      ],
+      "invariants": [
+        {
+          "id": "M1_MUTUAL_EXCLUSION",
+          "formula": "!(released && refunded)",
+          "description": "Release and refund outcomes are mutually exclusive."
+        },
+        {
+          "id": "M1_NONNEGATIVE",
+          "formula": "remainingUnits >= 0 && releasedUnits >= 0 && refundedUnits >= 0",
+          "description": "All abstract balances remain nonnegative."
+        },
+        {
+          "id": "M1_CONSERVATION",
+          "formula": "remainingUnits + releasedUnits + refundedUnits == 2",
+          "description": "Total funded escrow units are conserved across every transition."
+        },
+        {
+          "id": "M1_FLAG_CONSISTENCY",
+          "formula": "(released == (releasedUnits > 0)) && (refunded == (refundedUnits > 0))",
+          "description": "Historical flags always agree with cumulative unit counters."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "FAIL",
+        "violatedInvariantId": "M1_MUTUAL_EXCLUSION",
+        "witnessStepCount": 2,
+        "witnessActions": [
+          "release_one",
+          "refund_remaining"
+        ],
+        "summary": "FAIL at depth 2 via release_one -> refund_remaining violating M1_MUTUAL_EXCLUSION."
+      },
+      "knownLimitations": [
+        "Protocols that legitimately refund unfilled portions after a partial release are explicitly excluded from this model's safety claim.",
+        "Abstracts away Solana token accounts, SPL transfer CPIs, arithmetic widths, and deployed bytecode."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m1_core/m1_core.blood",
+        "blood/m1_teaching/m1_teaching.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m1_core/m1_core.blood": "2dd32848bff8161f0f345d78b27abd48576fda5f1436804b0b0acbe9a2bd5655",
+        "blood/m1_teaching/m1_teaching.blood": "55c8fa284208d5184d361e33b0de30e9329a9f9a27df4d6a4b6d68853b9c8809"
+      },
+      "sourceBundleSha256": "4c2a092923ca09c743dcd42c19adcb53fa22798c44182507916f650e17fc3d69",
+      "wasmPath": "dist/models/m1-teaching.wasm",
+      "wasmBytes": 68345,
+      "wasmGzipBytes": 26362,
+      "wasmSha256": "9ea9d78b2f9080fecc3b5c887cf1123c3b0edfaeb6141bdc7d72af194a62187a",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "6148eaf123957d94e7b059b72874564cb1f1ab1568bb3a87297776328acb2719"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m2-guarded",
+      "modelId": "M2-timelock-expiry",
+      "shortId": "M2",
+      "title": "M2 · Timelock Expiry",
+      "variant": "guarded",
+      "description": "Slot-gated timelock withdrawal model with authority rotation and unlock extension (guarded). Enforces slot >= unlockSlot on withdrawal, records immutable event metadata, and freezes settlement afterward while allowing time ticks.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 12960,
+      "initialState": {
+        "authority": "A",
+        "slot": 0,
+        "unlockSlot": 2,
+        "withdrawn": false,
+        "withdrawnActor": null,
+        "withdrawnAuthority": null,
+        "withdrawnSlot": null,
+        "withdrawnUnlockSlot": null
+      },
+      "finiteDomains": [
+        {
+          "field": "slot",
+          "type": "u8",
+          "domain": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "initial": 0,
+          "role": "Current modeled slot"
+        },
+        {
+          "field": "unlockSlot",
+          "type": "u8",
+          "domain": [
+            2,
+            3,
+            4
+          ],
+          "initial": 2,
+          "role": "Configured unlock slot threshold"
+        },
+        {
+          "field": "authority",
+          "type": "enum",
+          "domain": [
+            "A",
+            "B"
+          ],
+          "initial": "A",
+          "role": "Current active authority"
+        },
+        {
+          "field": "withdrawn",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether withdrawal has occurred"
+        },
+        {
+          "field": "withdrawnActor",
+          "type": "enum|null",
+          "domain": [
+            null,
+            "A",
+            "B"
+          ],
+          "initial": null,
+          "role": "Actor recorded at withdrawal"
+        },
+        {
+          "field": "withdrawnAuthority",
+          "type": "enum|null",
+          "domain": [
+            null,
+            "A",
+            "B"
+          ],
+          "initial": null,
+          "role": "Active authority recorded at withdrawal"
+        },
+        {
+          "field": "withdrawnSlot",
+          "type": "u8|null",
+          "domain": [
+            null,
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "initial": null,
+          "role": "Slot recorded at withdrawal"
+        },
+        {
+          "field": "withdrawnUnlockSlot",
+          "type": "u8|null",
+          "domain": [
+            null,
+            2,
+            3,
+            4
+          ],
+          "initial": null,
+          "role": "Unlock threshold recorded at withdrawal"
+        }
+      ],
+      "actionOrder": [
+        "tick",
+        "rotate_authority_by_A",
+        "rotate_authority_by_B",
+        "extend_unlock_by_A",
+        "extend_unlock_by_B",
+        "withdraw_by_A",
+        "withdraw_by_B"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "tick",
+          "guard": "slot < 4",
+          "effect": "slot += 1"
+        },
+        {
+          "id": 1,
+          "action": "rotate_authority_by_A",
+          "guard": "!withdrawn && authority == A",
+          "effect": "authority = B"
+        },
+        {
+          "id": 2,
+          "action": "rotate_authority_by_B",
+          "guard": "!withdrawn && authority == B",
+          "effect": "authority = A"
+        },
+        {
+          "id": 3,
+          "action": "extend_unlock_by_A",
+          "guard": "!withdrawn && authority == A && unlockSlot < 4",
+          "effect": "unlockSlot += 1"
+        },
+        {
+          "id": 4,
+          "action": "extend_unlock_by_B",
+          "guard": "!withdrawn && authority == B && unlockSlot < 4",
+          "effect": "unlockSlot += 1"
+        },
+        {
+          "id": 5,
+          "action": "withdraw_by_A",
+          "guard": "!withdrawn && authority == A && slot >= unlockSlot",
+          "effect": "withdrawn = true; record event"
+        },
+        {
+          "id": 6,
+          "action": "withdraw_by_B",
+          "guard": "!withdrawn && authority == B && slot >= unlockSlot",
+          "effect": "withdrawn = true; record event"
+        }
+      ],
+      "assumptions": [
+        "Discrete monotonic clock slots 0..4; initial slot 0, initial unlockSlot 2.",
+        "Authority starts at A and may rotate between A and B or extend unlockSlot by 1 up to 4 before withdrawal.",
+        "Withdrawal records actor, active authority, slot, and unlockSlot at the event and freezes settlement permanently.",
+        "Time ticks may continue after withdrawal without altering recorded event fields."
+      ],
+      "invariants": [
+        {
+          "id": "M2_DOMAIN_BOUNDS",
+          "formula": "0 <= slot <= 4 && 2 <= unlockSlot <= 4",
+          "description": "Slot and unlock threshold remain within declared finite bounds."
+        },
+        {
+          "id": "M2_EVENT_CONSISTENCY",
+          "formula": "(!withdrawn => withdrawn* == null) && (withdrawn => withdrawn* recorded & frozen)",
+          "description": "Recorded event fields exist iff withdrawn and never drift under subsequent ticks."
+        },
+        {
+          "id": "M2_UNLOCK_TIME",
+          "formula": "withdrawn => withdrawnSlot >= withdrawnUnlockSlot",
+          "description": "Withdrawal occurred at or after unlockSlot, evaluated on the frozen event snapshot."
+        },
+        {
+          "id": "M2_AUTHORITY_MATCH",
+          "formula": "withdrawn => withdrawnActor == withdrawnAuthority",
+          "description": "Withdrawing actor matched active authority at withdrawal time."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "PASS",
+        "discoveredStates": 50,
+        "examinedEdges": 94,
+        "maxStateDepth": 8,
+        "rawVerifyDepth": 8,
+        "summary": "Exhaustive PASS over 50 reachable states and 94 edges at max depth 8; exact unlock, extended unlock, and rotated authority B withdrawals are all reachable."
+      },
+      "knownLimitations": [
+        "Abstracts away Solana Clock sysvar drift, rent exemption, CPI side effects, and multi-authority governance.",
+        "Finite 5-slot horizon does not verify deployed on-chain bytecode."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m2_core/m2_core.blood",
+        "blood/m2_guarded/m2_guarded.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m2_core/m2_core.blood": "510680f88f387a53c7e13d38f1bfb065ab90ff60490b1247ea949ee8afa1fbe8",
+        "blood/m2_guarded/m2_guarded.blood": "85cab7e302bb5ccdab0430836eedc76cb58dfc90d9d6c78bfe69de0dd3220ac8"
+      },
+      "sourceBundleSha256": "8b88ba893db52771406451220acbe41ed747a2ffad6b96d9ee5f2053b9baf987",
+      "wasmPath": "dist/models/m2-guarded.wasm",
+      "wasmBytes": 72838,
+      "wasmGzipBytes": 27654,
+      "wasmSha256": "de36da343ce01c9774b37047e968efda770401220da8af62e876362008b0a1bc",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "4e0233201105f83d158d3bff26def40cb7ff2bc691c377a1a46c22f5a556f362"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m2-teaching",
+      "modelId": "M2-timelock-expiry",
+      "shortId": "M2",
+      "title": "M2 · Timelock Expiry",
+      "variant": "teaching",
+      "description": "Timelock expiry teaching model (unguarded). Omits the slot >= unlockSlot check on withdrawal so BFS catches immediate early withdrawal at depth 1; advancing slot via tick never erases the recorded violation.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 12960,
+      "initialState": {
+        "authority": "A",
+        "slot": 0,
+        "unlockSlot": 2,
+        "withdrawn": false,
+        "withdrawnActor": null,
+        "withdrawnAuthority": null,
+        "withdrawnSlot": null,
+        "withdrawnUnlockSlot": null
+      },
+      "finiteDomains": [
+        {
+          "field": "slot",
+          "type": "u8",
+          "domain": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "initial": 0,
+          "role": "Current modeled slot"
+        },
+        {
+          "field": "unlockSlot",
+          "type": "u8",
+          "domain": [
+            2,
+            3,
+            4
+          ],
+          "initial": 2,
+          "role": "Configured unlock slot threshold"
+        },
+        {
+          "field": "authority",
+          "type": "enum",
+          "domain": [
+            "A",
+            "B"
+          ],
+          "initial": "A",
+          "role": "Current active authority"
+        },
+        {
+          "field": "withdrawn",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether withdrawal has occurred"
+        },
+        {
+          "field": "withdrawnActor",
+          "type": "enum|null",
+          "domain": [
+            null,
+            "A",
+            "B"
+          ],
+          "initial": null,
+          "role": "Actor recorded at withdrawal"
+        },
+        {
+          "field": "withdrawnAuthority",
+          "type": "enum|null",
+          "domain": [
+            null,
+            "A",
+            "B"
+          ],
+          "initial": null,
+          "role": "Active authority recorded at withdrawal"
+        },
+        {
+          "field": "withdrawnSlot",
+          "type": "u8|null",
+          "domain": [
+            null,
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "initial": null,
+          "role": "Slot recorded at withdrawal"
+        },
+        {
+          "field": "withdrawnUnlockSlot",
+          "type": "u8|null",
+          "domain": [
+            null,
+            2,
+            3,
+            4
+          ],
+          "initial": null,
+          "role": "Unlock threshold recorded at withdrawal"
+        }
+      ],
+      "actionOrder": [
+        "tick",
+        "rotate_authority_by_A",
+        "rotate_authority_by_B",
+        "extend_unlock_by_A",
+        "extend_unlock_by_B",
+        "withdraw_by_A",
+        "withdraw_by_B"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "tick",
+          "guard": "slot < 4",
+          "effect": "slot += 1"
+        },
+        {
+          "id": 1,
+          "action": "rotate_authority_by_A",
+          "guard": "!withdrawn && authority == A",
+          "effect": "authority = B"
+        },
+        {
+          "id": 2,
+          "action": "rotate_authority_by_B",
+          "guard": "!withdrawn && authority == B",
+          "effect": "authority = A"
+        },
+        {
+          "id": 3,
+          "action": "extend_unlock_by_A",
+          "guard": "!withdrawn && authority == A && unlockSlot < 4",
+          "effect": "unlockSlot += 1"
+        },
+        {
+          "id": 4,
+          "action": "extend_unlock_by_B",
+          "guard": "!withdrawn && authority == B && unlockSlot < 4",
+          "effect": "unlockSlot += 1"
+        },
+        {
+          "id": 5,
+          "action": "withdraw_by_A",
+          "guard": "!withdrawn && authority == A (slot >= unlockSlot omitted)",
+          "effect": "withdrawn = true; record event"
+        },
+        {
+          "id": 6,
+          "action": "withdraw_by_B",
+          "guard": "!withdrawn && authority == B (slot >= unlockSlot omitted)",
+          "effect": "withdrawn = true; record event"
+        }
+      ],
+      "assumptions": [
+        "Discrete monotonic clock slots 0..4; initial slot 0, initial unlockSlot 2.",
+        "Authority starts at A and may rotate between A and B or extend unlockSlot by 1 up to 4 before withdrawal.",
+        "Withdrawal records actor, active authority, slot, and unlockSlot at the event and freezes settlement permanently.",
+        "Time ticks may continue after withdrawal without altering recorded event fields."
+      ],
+      "invariants": [
+        {
+          "id": "M2_DOMAIN_BOUNDS",
+          "formula": "0 <= slot <= 4 && 2 <= unlockSlot <= 4",
+          "description": "Slot and unlock threshold remain within declared finite bounds."
+        },
+        {
+          "id": "M2_EVENT_CONSISTENCY",
+          "formula": "(!withdrawn => withdrawn* == null) && (withdrawn => withdrawn* recorded & frozen)",
+          "description": "Recorded event fields exist iff withdrawn and never drift under subsequent ticks."
+        },
+        {
+          "id": "M2_UNLOCK_TIME",
+          "formula": "withdrawn => withdrawnSlot >= withdrawnUnlockSlot",
+          "description": "Withdrawal occurred at or after unlockSlot, evaluated on the frozen event snapshot."
+        },
+        {
+          "id": "M2_AUTHORITY_MATCH",
+          "formula": "withdrawn => withdrawnActor == withdrawnAuthority",
+          "description": "Withdrawing actor matched active authority at withdrawal time."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "FAIL",
+        "violatedInvariantId": "M2_UNLOCK_TIME",
+        "witnessStepCount": 1,
+        "witnessActions": [
+          "withdraw_by_A"
+        ],
+        "summary": "FAIL at depth 1 via withdraw_by_A at slot 0 (< unlockSlot 2); subsequent ticks to slot 4 never erase the violation."
+      },
+      "knownLimitations": [
+        "Abstracts away Solana Clock sysvar drift, rent exemption, CPI side effects, and multi-authority governance.",
+        "Finite 5-slot horizon does not verify deployed on-chain bytecode."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m2_core/m2_core.blood",
+        "blood/m2_teaching/m2_teaching.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m2_core/m2_core.blood": "510680f88f387a53c7e13d38f1bfb065ab90ff60490b1247ea949ee8afa1fbe8",
+        "blood/m2_teaching/m2_teaching.blood": "dc3636fe43bba45b51976b1c8b51ac3a1eec870174abeefc9201db70af3ae461"
+      },
+      "sourceBundleSha256": "34dfd99a21a8a2d3f5e809e66e7666065867ab5273ed59ff7322add82fe914e1",
+      "wasmPath": "dist/models/m2-teaching.wasm",
+      "wasmBytes": 72836,
+      "wasmGzipBytes": 27653,
+      "wasmSha256": "54d83721d1807f413c9e556f03b0053d907be683bd991f42881439a1981a535b",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "cf746065a6570d6d4006dd3187e8929fb05a65493afc0cc48466fa9b54b2650c"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m3-guarded",
+      "modelId": "M3-multisig-2of3",
+      "shortId": "M3",
+      "title": "M3 · 2-of-3 Multisig",
+      "variant": "guarded",
+      "description": "2-of-3 multisig proposal model with single-epoch member rotation (guarded). Clears prior approvals on rotation and requires >= 2 distinct active current-epoch approvals to execute.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 2361960,
+      "initialState": {
+        "epoch": 0,
+        "execEpoch": null,
+        "execMembers": null,
+        "execVoteEpochA": null,
+        "execVoteEpochB": null,
+        "execVoteEpochC": null,
+        "execVoteEpochD": null,
+        "members": [
+          "A",
+          "B",
+          "C"
+        ],
+        "status": "Live",
+        "voteEpochA": null,
+        "voteEpochB": null,
+        "voteEpochC": null,
+        "voteEpochD": null
+      },
+      "finiteDomains": [
+        {
+          "field": "epoch",
+          "type": "u8",
+          "domain": [
+            0,
+            1
+          ],
+          "initial": 0,
+          "role": "Membership epoch (at most one rotation)"
+        },
+        {
+          "field": "members",
+          "type": "subset(3)",
+          "domain": [
+            [
+              "A",
+              "B",
+              "C"
+            ],
+            [
+              "B",
+              "C",
+              "D"
+            ],
+            [
+              "A",
+              "C",
+              "D"
+            ],
+            [
+              "A",
+              "B",
+              "D"
+            ]
+          ],
+          "initial": [
+            "A",
+            "B",
+            "C"
+          ],
+          "role": "Current active 3-member set"
+        },
+        {
+          "field": "status",
+          "type": "enum",
+          "domain": [
+            "Live",
+            "Cancelled",
+            "Executed"
+          ],
+          "initial": "Live",
+          "role": "Proposal lifecycle status"
+        },
+        {
+          "field": "voteEpochA..D",
+          "type": "u8|null",
+          "domain": [
+            null,
+            0,
+            1
+          ],
+          "initial": null,
+          "role": "Epoch of stored approval per signer"
+        },
+        {
+          "field": "exec*",
+          "type": "snapshot|null",
+          "domain": [
+            "null",
+            "recorded"
+          ],
+          "initial": null,
+          "role": "Frozen membership and approval snapshot recorded at execution"
+        }
+      ],
+      "actionOrder": [
+        "approve_A",
+        "approve_B",
+        "approve_C",
+        "approve_D",
+        "rotate_replace_A",
+        "rotate_replace_B",
+        "rotate_replace_C",
+        "cancel",
+        "execute"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "approve_A",
+          "guard": "status==Live && A in members && voteEpochA != epoch",
+          "effect": "voteEpochA = epoch"
+        },
+        {
+          "id": 1,
+          "action": "approve_B",
+          "guard": "status==Live && B in members && voteEpochB != epoch",
+          "effect": "voteEpochB = epoch"
+        },
+        {
+          "id": 2,
+          "action": "approve_C",
+          "guard": "status==Live && C in members && voteEpochC != epoch",
+          "effect": "voteEpochC = epoch"
+        },
+        {
+          "id": 3,
+          "action": "approve_D",
+          "guard": "status==Live && D in members && voteEpochD != epoch",
+          "effect": "voteEpochD = epoch"
+        },
+        {
+          "id": 4,
+          "action": "rotate_replace_A",
+          "guard": "status==Live && epoch==0",
+          "effect": "epoch=1; members=[B,C,D]; clear all votes"
+        },
+        {
+          "id": 5,
+          "action": "rotate_replace_B",
+          "guard": "status==Live && epoch==0",
+          "effect": "epoch=1; members=[A,C,D]; clear all votes"
+        },
+        {
+          "id": 6,
+          "action": "rotate_replace_C",
+          "guard": "status==Live && epoch==0",
+          "effect": "epoch=1; members=[A,B,D]; clear all votes"
+        },
+        {
+          "id": 7,
+          "action": "cancel",
+          "guard": "status==Live",
+          "effect": "status = Cancelled"
+        },
+        {
+          "id": 8,
+          "action": "execute",
+          "guard": "status==Live && qualifyingVotes >= 2",
+          "effect": "status = Executed; record snapshot"
+        }
+      ],
+      "assumptions": [
+        "One live proposal; active set starts at {A,B,C} in epoch 0 with replacement D and at most one rotation.",
+        "Active members may approve at most once per epoch; unauthorized actors are omitted.",
+        "Cancel and execute are mutually terminal states.",
+        "Execution records membership and approval snapshots for independent invariant verification."
+      ],
+      "invariants": [
+        {
+          "id": "M3_MEMBERSHIP_VALID",
+          "formula": "(epoch==0 => members==[A,B,C]) && (epoch==1 => D in members && len==3)",
+          "description": "Active membership is always a valid 3-member set for the current epoch."
+        },
+        {
+          "id": "M3_EXEC_RECORD_CONSISTENCY",
+          "formula": "(status!=Executed => exec*==null) && (status==Executed => exec*==current)",
+          "description": "Execution snapshot exists iff status is Executed and matches execution-time state."
+        },
+        {
+          "id": "M3_QUALIFYING_QUORUM",
+          "formula": "status==Executed => qualifyingVotes(execMembers, execEpoch, execVotes) >= 2",
+          "description": "Independent recomputation confirms >= 2 distinct active current-epoch approvals."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "PASS",
+        "discoveredStates": 80,
+        "examinedEdges": 120,
+        "maxStateDepth": 5,
+        "rawVerifyDepth": 5,
+        "summary": "Exhaustive PASS over 80 reachable states and 120 edges at max depth 5; epoch-0 execution, post-rotation execution with D, and cancellation are all reachable."
+      },
+      "knownLimitations": [
+        "Models one proposal and at most one membership rotation; omits multi-proposal concurrency, threshold reconfiguration, PDA derivation, and CPI side effects.",
+        "Synthetic abstraction does not audit deployed Solana multisig bytecode."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m3_core/m3_core.blood",
+        "blood/m3_guarded/m3_guarded.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m3_core/m3_core.blood": "2cd9c0b1ce0849fb6d66cde93928150e4ff03641c0884c4223b5ca7279987582",
+        "blood/m3_guarded/m3_guarded.blood": "05fc9e7f4eb08b0fc02a450856682e2ea2937cb82d3d52c215073d95a9aea358"
+      },
+      "sourceBundleSha256": "8b3822a9af30e47b98b8f68d00cd9df07bfaeb15c348ff66e0e4da131c242a66",
+      "wasmPath": "dist/models/m3-guarded.wasm",
+      "wasmBytes": 75677,
+      "wasmGzipBytes": 28713,
+      "wasmSha256": "96f897eefa06949680fd1fab1af9a71009fc5983d7463c8deff1d60dd2c1ffa8",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "f79ff894434098cb5d1bdfa9f1dc66028fc68bdaac05623d6d7117e714edc36b"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m3-teaching",
+      "modelId": "M3-multisig-2of3",
+      "shortId": "M3",
+      "title": "M3 · 2-of-3 Multisig",
+      "variant": "teaching",
+      "description": "2-of-3 multisig teaching model (unguarded). Retains stale epoch-0 approvals across member rotation and counts raw stored votes so BFS discovers a 4-step stale-quorum execution counterexample.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 2361960,
+      "initialState": {
+        "epoch": 0,
+        "execEpoch": null,
+        "execMembers": null,
+        "execVoteEpochA": null,
+        "execVoteEpochB": null,
+        "execVoteEpochC": null,
+        "execVoteEpochD": null,
+        "members": [
+          "A",
+          "B",
+          "C"
+        ],
+        "status": "Live",
+        "voteEpochA": null,
+        "voteEpochB": null,
+        "voteEpochC": null,
+        "voteEpochD": null
+      },
+      "finiteDomains": [
+        {
+          "field": "epoch",
+          "type": "u8",
+          "domain": [
+            0,
+            1
+          ],
+          "initial": 0,
+          "role": "Membership epoch (at most one rotation)"
+        },
+        {
+          "field": "members",
+          "type": "subset(3)",
+          "domain": [
+            [
+              "A",
+              "B",
+              "C"
+            ],
+            [
+              "B",
+              "C",
+              "D"
+            ],
+            [
+              "A",
+              "C",
+              "D"
+            ],
+            [
+              "A",
+              "B",
+              "D"
+            ]
+          ],
+          "initial": [
+            "A",
+            "B",
+            "C"
+          ],
+          "role": "Current active 3-member set"
+        },
+        {
+          "field": "status",
+          "type": "enum",
+          "domain": [
+            "Live",
+            "Cancelled",
+            "Executed"
+          ],
+          "initial": "Live",
+          "role": "Proposal lifecycle status"
+        },
+        {
+          "field": "voteEpochA..D",
+          "type": "u8|null",
+          "domain": [
+            null,
+            0,
+            1
+          ],
+          "initial": null,
+          "role": "Epoch of stored approval per signer"
+        },
+        {
+          "field": "exec*",
+          "type": "snapshot|null",
+          "domain": [
+            "null",
+            "recorded"
+          ],
+          "initial": null,
+          "role": "Frozen membership and approval snapshot recorded at execution"
+        }
+      ],
+      "actionOrder": [
+        "approve_A",
+        "approve_B",
+        "approve_C",
+        "approve_D",
+        "rotate_replace_A",
+        "rotate_replace_B",
+        "rotate_replace_C",
+        "cancel",
+        "execute"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "approve_A",
+          "guard": "status==Live && A in members && voteEpochA != epoch",
+          "effect": "voteEpochA = epoch"
+        },
+        {
+          "id": 1,
+          "action": "approve_B",
+          "guard": "status==Live && B in members && voteEpochB != epoch",
+          "effect": "voteEpochB = epoch"
+        },
+        {
+          "id": 2,
+          "action": "approve_C",
+          "guard": "status==Live && C in members && voteEpochC != epoch",
+          "effect": "voteEpochC = epoch"
+        },
+        {
+          "id": 3,
+          "action": "approve_D",
+          "guard": "status==Live && D in members && voteEpochD != epoch",
+          "effect": "voteEpochD = epoch"
+        },
+        {
+          "id": 4,
+          "action": "rotate_replace_A",
+          "guard": "status==Live && epoch==0",
+          "effect": "epoch=1; members=[B,C,D] (retains stale votes!)"
+        },
+        {
+          "id": 5,
+          "action": "rotate_replace_B",
+          "guard": "status==Live && epoch==0",
+          "effect": "epoch=1; members=[A,C,D] (retains stale votes!)"
+        },
+        {
+          "id": 6,
+          "action": "rotate_replace_C",
+          "guard": "status==Live && epoch==0",
+          "effect": "epoch=1; members=[A,B,D] (retains stale votes!)"
+        },
+        {
+          "id": 7,
+          "action": "cancel",
+          "guard": "status==Live",
+          "effect": "status = Cancelled"
+        },
+        {
+          "id": 8,
+          "action": "execute",
+          "guard": "status==Live && rawStoredVotes >= 2 (stale votes counted!)",
+          "effect": "status = Executed; record snapshot"
+        }
+      ],
+      "assumptions": [
+        "One live proposal; active set starts at {A,B,C} in epoch 0 with replacement D and at most one rotation.",
+        "Active members may approve at most once per epoch; unauthorized actors are omitted.",
+        "Cancel and execute are mutually terminal states.",
+        "Execution records membership and approval snapshots for independent invariant verification."
+      ],
+      "invariants": [
+        {
+          "id": "M3_MEMBERSHIP_VALID",
+          "formula": "(epoch==0 => members==[A,B,C]) && (epoch==1 => D in members && len==3)",
+          "description": "Active membership is always a valid 3-member set for the current epoch."
+        },
+        {
+          "id": "M3_EXEC_RECORD_CONSISTENCY",
+          "formula": "(status!=Executed => exec*==null) && (status==Executed => exec*==current)",
+          "description": "Execution snapshot exists iff status is Executed and matches execution-time state."
+        },
+        {
+          "id": "M3_QUALIFYING_QUORUM",
+          "formula": "status==Executed => qualifyingVotes(execMembers, execEpoch, execVotes) >= 2",
+          "description": "Independent recomputation confirms >= 2 distinct active current-epoch approvals."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "FAIL",
+        "violatedInvariantId": "M3_QUALIFYING_QUORUM",
+        "witnessStepCount": 4,
+        "witnessActions": [
+          "approve_A",
+          "approve_B",
+          "rotate_replace_A",
+          "execute"
+        ],
+        "summary": "FAIL at depth 4 via approve_A -> approve_B -> rotate_replace_A -> execute violating M3_QUALIFYING_QUORUM."
+      },
+      "knownLimitations": [
+        "Models one proposal and at most one membership rotation; omits multi-proposal concurrency, threshold reconfiguration, PDA derivation, and CPI side effects.",
+        "Synthetic abstraction does not audit deployed Solana multisig bytecode."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m3_core/m3_core.blood",
+        "blood/m3_teaching/m3_teaching.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m3_core/m3_core.blood": "2cd9c0b1ce0849fb6d66cde93928150e4ff03641c0884c4223b5ca7279987582",
+        "blood/m3_teaching/m3_teaching.blood": "ba886540a162300e59d560b359e3a8bad27cb2b5d99485b8667e156d47cbe01c"
+      },
+      "sourceBundleSha256": "1dd0053762c958042e3acbae8d4ede070e47f7425ce57361c3370eb4af1127d3",
+      "wasmPath": "dist/models/m3-teaching.wasm",
+      "wasmBytes": 75677,
+      "wasmGzipBytes": 28708,
+      "wasmSha256": "1e3cfd3293fb2c2644d9cd8c1c93f1c940d4e3ffc0911f11eea0ac58ff74a29b",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "049ac26157fa81b3f7834cd560b91199d898dc63253f46b88c42c4c046ec36f4"
+    }
+  ],
+  "manifestDigest": "25486c8d37767e41c6423c9e4c3bf3b2d9d2c96fc5cbb8ea460172fd3c267c40"
+}

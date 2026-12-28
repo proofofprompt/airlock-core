@@ -1,0 +1,96 @@
+{
+  "schema": "al9.authoring-manifest.v1",
+  "package": "@al9/authoring",
+  "version": "0.1.0",
+  "abi": "an-r02-compiler-v1",
+  "compiler": {
+    "name": "blood",
+    "version": "0.0.24",
+    "commit": "41b020de0f8213cccfbd1d538d937ca0eb4b9c1a",
+    "storeVintage": "#e480e909",
+    "optimization": "--opt 3",
+    "optPinRationale": "Pinned to --opt 3: 1.54x faster VFS compile+eval (~4.5s vs ~7.0s on --opt z) with identical canonical output digests and 0 host imports / 0 C stubs.",
+    "wasiSdkVersion": "35.0+m",
+    "llvmVersion": "23.1.6",
+    "hostImportsCount": 0,
+    "cStubsCount": 0,
+    "closeStubRequired": false,
+    "simd128Enabled": true,
+    "stackSizeBytes": 1048576,
+    "stackPolicy": "--stack-first"
+  },
+  "aotWasmEmission": {
+    "status": "NO-GO",
+    "required": false,
+    "reason": "Blood v0.0.24 blood.drive.main depends on POSIX dladdr and external native clang/wasm-ld; in-browser authoring executes via Blood's real program-mode BIR Bytecode VM (blood.eval.eval_run) over unmodified std + pkg/verify 0.1.0."
+  },
+  "artifacts": {
+    "compilerWasm": {
+      "file": "browser-compiler.wasm",
+      "rawBytes": 24701681,
+      "gzip9Bytes": 8256236,
+      "sha256": "07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee",
+      "sha256ByHost": {
+        "macos-arm64": {
+          "sha256": "07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee",
+          "rawBytes": 24701681,
+          "gzip9Bytes": 8256236
+        },
+        "linux-x86_64": {
+          "sha256": "2472645e6ce902212c82c8807036b0593f6b4a72a34cb3fca8732bfdb13b3fc0",
+          "rawBytes": 24701685,
+          "gzip9Bytes": 8256238
+        }
+      },
+      "acceptedSha256s": [
+        "07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee",
+        "2472645e6ce902212c82c8807036b0593f6b4a72a34cb3fca8732bfdb13b3fc0"
+      ],
+      "crossHostNote": "Compiled browser-compiler.wasm differs by 4 bytes between macos-arm64 and linux-x86_64 host toolchains; both have 0 host imports, 0 C stubs, and produce identical canonical verification outputs. stdlib-verify-v0.0.24.vfs is bit-for-bit identical across platforms.",
+      "contentType": "application/wasm"
+    },
+    "vfsPack": {
+      "file": "stdlib-verify-v0.0.24.vfs",
+      "format": "AL9VFS1",
+      "rawBytes": 12128181,
+      "gzip9Bytes": 2793168,
+      "sha256": "8cdaba3c28836fafe4186f1ca9e7dce1fffc8a480545c66f5b21f8694967e5df",
+      "contentType": "application/octet-stream",
+      "totalFiles": 404,
+      "stdFiles": 387,
+      "verifyFiles": 17,
+      "verifyVersion": "0.1.0"
+    },
+    "noticesFile": "../THIRD-PARTY-NOTICES.txt"
+  },
+  "tier2Cache": {
+    "cacheName": "al9-authoring-tier2-v0.0.24-07ccfe85",
+    "desktopOnly": true,
+    "combinedGzipBytes": 11049404,
+    "requiresCoopCoep": false
+  },
+  "limits": {
+    "maxSourceBytes": 262144,
+    "maxStates": 2000,
+    "fastMaxStates": 1000,
+    "hardMaxStates": 5000,
+    "maxEdges": 10000,
+    "maxDepth": 256,
+    "hardMaxDepth": 1024,
+    "maxSteps": 5000000,
+    "maxBytes": 16777216,
+    "hardMaxBytes": 67108864,
+    "maxAllocs": 250000,
+    "coldInitTimeoutMs": 60000,
+    "vfsDeadlineMs": 25000,
+    "standaloneDeadlineMs": 5000,
+    "recycleVfsAboveBytes": 419430400,
+    "recycleStandaloneAboveBytes": 67108864,
+    "hostLinearMemoryCeilingBytes": 536870912,
+    "stackCliff": {
+      "maxSafeDepth": 72,
+      "trapWindow": [80, 96],
+      "parserGuardDepth": 128
+    }
+  }
+}

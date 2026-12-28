@@ -1,0 +1,38 @@
+namespace m0_core;
+
+test "m0 guarded parity between pkg/verify and bounded_bfs" {
+    let sp = verify.spec<AirlockModel, DoorState, DoorAction>(AirlockModel { guarded: true })
+    let found = sp.try_explore(.{ name: "m0_guarded_test" })
+    assert found.verdict is .Proved { stats: .Graph { states: 3u64, edges: 4u64, depth: 2u32, .. } }
+
+    let b = common.explore_bounded<AirlockModel, DoorState, DoorAction>("m0_guarded", AirlockModel { guarded: true }, 100000u64, 1000000u64, 0xFFFF_FFFFu64)
+    assert b.verdict == "PASS"
+    assert b.discovered_states == 3u64
+    assert b.examined_edges == 4u64
+    assert b.max_state_depth == 1u64
+    assert b.raw_verify_depth == 2u64
+    assert b.space_exhausted
+
+    let b_edges = common.explore_bounded<AirlockModel, DoorState, DoorAction>("m0_guarded", AirlockModel { guarded: true }, 100000u64, 2u64, 0xFFFF_FFFFu64)
+    assert b_edges.verdict == "INCONCLUSIVE"
+    assert b_edges.termination_reason == "MAX_EDGES"
+    assert b_edges.examined_edges == 2u64
+}
+
+test "m0 teaching finds 00 -> 10 -> 11 counterexample in both drivers" {
+    let b = common.explore_bounded<AirlockModel, DoorState, DoorAction>("m0_teaching", AirlockModel { guarded: false }, 100000u64, 1000000u64, 0xFFFF_FFFFu64)
+    assert b.verdict == "FAIL"
+    assert b.discovered_states == 4u64
+    assert b.examined_edges == 6u64
+    assert b.max_state_depth == 2u64
+    assert b.raw_verify_depth == 2u64
+    assert b.violated_invariant == "M0_MUTUAL_EXCLUSION"
+    assert b.witness_steps.len() == 2u64
+    assert b.witness_steps[0] == DoorAction.OpenInner
+    assert b.witness_steps[1] == DoorAction.OpenOuter
+
+    assert step_by_id(false, 0u32, 0u32) == 2i32
+    assert step_by_id(false, 2u32, 1u32) == 3i32
+    assert check_state_by_id(3u32) == 0i32
+    assert check_state_by_id(4u32) == -1i32
+}

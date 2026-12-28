@@ -1,0 +1,15 @@
+{
+  "name": "@airlock-nine/solana-registry-client",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Airlock Nine experimental Solana Devnet Registry operator CLI and wallet-free zero-dependency read-only browser/Node inspector",
+  "exports": {
+    "./readonly": "./readonly-browser.js"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "0.32.1",
+    "@solana/web3.js": "1.98.2"
+  }
+}

@@ -1,0 +1,32 @@
+# Dependencies & build outputs
+node_modules/
+target/
+.anchor/
+test-ledger/
+
+# Large (>10 MiB) generated Mode B authoring artifacts (rebuilt locally via packages/authoring/scripts/build.sh)
+packages/authoring/dist/browser-compiler.wasm
+packages/authoring/dist/stdlib-verify-v0.0.24.vfs
+
+# Ephemeral toolchains, caches & local keys
+.toolchains/
+.blood-cache/
+.cache/
+*.db
+*.db-shm
+*.db-wal
+solana/.local-keys/
+*-keypair.json
+*.keypair.json
+id.json
+.env
+.env.*
+*.pem
+*.key
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

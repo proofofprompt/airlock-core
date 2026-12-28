@@ -1,0 +1,102 @@
+{
+  "schema": "al9.solana-drop-manifest.v1",
+  "cluster": "devnet",
+  "rpcUrl": "https://api.devnet.solana.com",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "generatedUtc": "2026-12-27T21:47:02.315Z",
+  "audited": false,
+  "mainnetAuthorized": false,
+  "syntheticTestTokenOnly": true,
+  "productionSeasonLive": false,
+  "disclosure": "EXPERIMENTAL, UNAUDITED, DEVNET-ORIENTED reference deployment using a disposable Solana Devnet SPL test mint fixture ONLY (NOT $AIRLOCK, zero economic value, no mainnet or production season activation). UNSUITABLE FOR PRODUCTION FUNDS WITHOUT FORMAL EXTERNAL AUDIT. Verifying a finite-state Blood model does NOT prove deployed Solana bytecode safety.",
+  "programId": "3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9n6uxW",
+  "programDataAddress": "8xz3fG9pyLLE2M9NEVS8XzKdNsup9kzSGSAzCyPJ4MSe",
+  "programBinarySha256": "3aa86ebf2cdf572253fe291731921948eb5c459295efd5ce5952fec97c206d8d",
+  "remediation": {
+    "findingId": "",
+    "summary": "Enforced BPF Upgradeable Loader ProgramData upgrade authority verification in InitializeDropConfig (program.programdata_address() == Some(program_data.key()) && program_data.upgrade_authority_address == Some(authority.key())) and upgraded live Devnet program preserving finalized DropConfig/DropEpoch/Vault/ClaimReceipt accounts.",
+    "upgradeTransactionSignature": "2SppFTr8oynG9pq3V1XFHsxJUWksnR7nGy1vV2JeuJ8BqgkmKWRkKPsnNKaiHKZ9qoqqn5adF61LLj4We3uTw2di",
+    "upgradedProgramBinarySha256": "3aa86ebf2cdf572253fe291731921948eb5c459295efd5ce5952fec97c206d8d"
+  },
+  "testMint": {
+    "address": "HX2GWvzQryx89kw1hNxjbqxReTtbgEBgxKKx82EEqEGR",
+    "decimals": 6,
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "label": "AL9-SYNTH-TEST-S1 (NOT $AIRLOCK)",
+    "createdInRun": false
+  },
+  "authorities": {
+    "deploymentAuthority": "CtwpazqHHgjMKJzWTqReiKdNd5s8ZpxD33QUgFJmrL14",
+    "publisher": "CaZXTRAqPGXaw5efDVM61aeJHXBPrae4A6tanYFbs8yd"
+  },
+  "pdas": {
+    "dropConfig": "Ec5BwVz3nMu9k2YU3XtdyGNc7enLi3Sm8yxe3DRPSSeh",
+    "dropEpoch": "7FdYp57CP4amfPDdsBmmyFaZvrhSSrw5GgFSFrjA2gs1",
+    "vault": "GKi4eTkkfz7T9upmEHru8Y83hMxqVYc7mstLvR8Sqcu9",
+    "claimReceiptClaimant1": "4qtQfaMgBZVy7vaD9Z3jBmzc6uRu5sDht9zRryZAaxQQ",
+    "claimant1DestinationAta": "DviU7meRDYhBZUbkEEBgN4fFpvyPTn2kieS9hQW1rheX"
+  },
+  "epoch": {
+    "epochId": "1",
+    "seasonId": 1,
+    "merkleVersion": "al9.merkle.v1",
+    "merkleRoot": "c3aecb136f9c5998ac693f7a13c8850f527a26148c52093f6da02af7ef857285",
+    "snapshotSha256": "0a7d17089f5e118b4b2aa29102126c167892e6dcdb789f8aa94b4bb75c322cc5",
+    "snapshotPath": "packages/snapshots/dist/season-1-synthetic.snapshot.json",
+    "snapshotManifestPath": "packages/snapshots/dist/season-1-synthetic.manifest.json",
+    "totalAllocation": "7500000",
+    "claimantCount": 5,
+    "expirySlot": "538302973",
+    "publishedSlot": "537802983",
+    "claimedTotal": "2500000",
+    "claimCount": "1",
+    "shuffledReproducibilitySeeds": [
+      1337,
+      424242,
+      999991
+    ],
+    "shuffledReproducibilityVerified": true
+  },
+  "demonstrationClaim": {
+    "claimant": "HUEDFfy8LmaZnSLDusT1NBmEGzf2qnhohk92hcpFYg1V",
+    "amount": "2500000",
+    "claimedSlot": "537802991",
+    "claimReceiptPda": "4qtQfaMgBZVy7vaD9Z3jBmzc6uRu5sDht9zRryZAaxQQ",
+    "destinationAta": "DviU7meRDYhBZUbkEEBgN4fFpvyPTn2kieS9hQW1rheX",
+    "duplicateClaimRejected": true,
+    "duplicateErrorSummary": "Simulation failed. \nMessage: Transaction simulation failed: Error processing Instruction 0: custom program error: 0x0. \nLogs: \n[\n  \"Program 3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9n6uxW invoke [1]\",\n  \"Program log: Instru"
+  },
+  "transactions": {
+    "deployProgram": "LhJtdwq45fBdBhV7myMbzpsbrWpjPajCZYBpe6BALCcETUDzPqFzcLegXGfbEnLyLM3n7zZgN6TdQt8tukaR33Z",
+    "upgradeProgram": "2SppFTr8oynG9pq3V1XFHsxJUWksnR7nGy1vV2JeuJ8BqgkmKWRkKPsnNKaiHKZ9qoqqn5adF61LLj4We3uTw2di",
+    "initializeDropConfig": "UzXmsNVP9ZPokCfHVbKkjsdvLgMjrA4PwUHzrbpC48XPaChnafHEdBz4d5jH4c2UQZ29oWq3kKRmGkwpSNgQynN",
+    "createTestMint": "E3Zrygpc5Mu19PSznQ6qqNfwT8AyupRUMUvorFiPoQ4LDuzs7ZtQGgnh48nnmqhUw4wwf6tcNf1hnDd4Cq1MacS",
+    "initializeEpochVault": "2yrrQC1TxrW6ZuaRR3yNK3fJL4AbZurCbisKc3sHgkTV4BcuvY349Kk2jZPfHEF2G2vcSkJvGc4V522d9ZGJ19oB",
+    "fundVault": "3A8tesxRPHbMAaoNmk9afLe8d5NaPzMA9YM4EBK38bVmXHAABJrNLfeogiFRoozU5b3iT3DWgj9SMTqZMk6tyrBP",
+    "publishEpochRoot": "2gPvyeYTxJ5tW1F7vuTTBtBLwxDbDFiMmA6x3uWAZJEtNHgwYq3SyFbcMPAyeJf53pr1XoodLrQeJ4XwhuBr8b4c",
+    "claimQuestAllocation": "5SaBwdEnks8bfkH9dYC4rCbhb73Jjhnx7SMUQpp1UCqRqfaV9t8KCvhqipJ4kfQPhdNAC6bBm384dXWEFk2rP2A1",
+    "commitment": "finalized"
+  },
+  "reconciliation": {
+    "verifiedAtFinalizedSlot": 537806675,
+    "vaultInitial": "7500000",
+    "vaultRemaining": "5000000",
+    "vaultDelta": "2500000",
+    "sumClaimReceipts": "2500000",
+    "epochClaimedTotal": "2500000",
+    "epochClaimCount": "1",
+    "claimantDestinationBalance": "2500000",
+    "balanced": true
+  },
+  "readonlyEligibilityVerification": {
+    "commitment": "finalized",
+    "verifiedOnChainRootMatch": true,
+    "claimant1State": "eligible",
+    "claimant2State": "eligible",
+    "nonClaimantState": "absent",
+    "invalidAddressState": "invalid",
+    "corruptSnapshotState": "unavailable",
+    "zeroAddressTransmitted": true,
+    "zeroWalletPrompts": true
+  }
+}

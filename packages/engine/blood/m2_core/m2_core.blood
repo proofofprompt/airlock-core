@@ -1,0 +1,653 @@
+/// Airlock Nine Mode A: M2 (Timelock Expiry) finite-state model (`al9-engine-v1`).
+/// Uses official Blood `pkg/verify 0.1.0` and native bounded-edge BFS over `verify.Model<S, A>`.
+namespace m2_core;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct TimelockState {
+    pub slot: u8,                  // 0..4
+    pub unlock_slot: u8,           // 2..4
+    pub authority: u8,             // 0=A, 1=B
+    pub withdrawn: bool,
+    pub withdrawn_actor: u8,       // 255=null, 0=A, 1=B
+    pub withdrawn_authority: u8,   // 255=null, 0=A, 1=B
+    pub withdrawn_slot: u8,        // 255=null, 0..4
+    pub withdrawn_unlock_slot: u8, // 255=null, 2..4
+}
+
+@derive(Eq, Copy, Show)
+pub enum TimelockAction {
+    Tick,
+    RotateAuthorityByA,
+    RotateAuthorityByB,
+    ExtendUnlockByA,
+    ExtendUnlockByB,
+    WithdrawByA,
+    WithdrawByB,
+}
+
+@derive(Copy)
+pub struct TimelockModel {
+    pub guarded: bool,
+}
+
+pub fn initial_state() -> TimelockState {
+    TimelockState {
+        slot: 0u8,
+        unlock_slot: 2u8,
+        authority: 0u8,
+        withdrawn: false,
+        withdrawn_actor: 255u8,
+        withdrawn_authority: 255u8,
+        withdrawn_slot: 255u8,
+        withdrawn_unlock_slot: 255u8,
+    }
+}
+
+/// Bijective mixed-radix encoding over 5 * 3 * 2 * 2 * 3 * 3 * 6 * 4 = 12,960 states (initial = 0).
+pub fn state_to_id(s: TimelockState) -> u32 {
+    let slot_i: u32 = s.slot.to_u32()                                                 // 0..4 (5)
+    let unlock_i: u32 = (s.unlock_slot - 2u8).to_u32()                                // 0..2 (3)
+    let auth_i: u32 = s.authority.to_u32()                                            // 0..1 (2)
+    let w_i: u32 = if s.withdrawn { 1u32 } else { 0u32 }                              // 0..1 (2)
+    let wa_i: u32 = if s.withdrawn_actor == 255u8 { 0u32 } else { s.withdrawn_actor.to_u32() + 1u32 } // 0..2 (3)
+    let wau_i: u32 = if s.withdrawn_authority == 255u8 { 0u32 } else { s.withdrawn_authority.to_u32() + 1u32 } // 0..2 (3)
+    let ws_i: u32 = if s.withdrawn_slot == 255u8 { 0u32 } else { s.withdrawn_slot.to_u32() + 1u32 } // 0..5 (6)
+    let wu_i: u32 = if s.withdrawn_unlock_slot == 255u8 { 0u32 } else { (s.withdrawn_unlock_slot - 1u8).to_u32() } // 0..3 (4)
+    (((((((slot_i * 3u32 + unlock_i) * 2u32 + auth_i) * 2u32 + w_i) * 3u32 + wa_i) * 3u32 + wau_i) * 6u32 + ws_i) * 4u32) + wu_i
+}
+
+pub fn state_from_id(id: u32) -> Option<TimelockState> {
+    if id >= 12960u32 {
+        return Option.None
+    }
+    let x: u32 = id
+    let wu_i: u32 = x % 4u32
+    x = x / 4u32
+    let ws_i: u32 = x % 6u32
+    x = x / 6u32
+    let wau_i: u32 = x % 3u32
+    x = x / 3u32
+    let wa_i: u32 = x % 3u32
+    x = x / 3u32
+    let w_i: u32 = x % 2u32
+    x = x / 2u32
+    let auth_i: u32 = x % 2u32
+    x = x / 2u32
+    let unlock_i: u32 = x % 3u32
+    x = x / 3u32
+    let slot_i: u32 = x
+    Option.Some(TimelockState {
+        slot: slot_i.to_u8(),
+        unlock_slot: (unlock_i + 2u32).to_u8(),
+        authority: auth_i.to_u8(),
+        withdrawn: w_i != 0u32,
+        withdrawn_actor: if wa_i == 0u32 { 255u8 } else { (wa_i - 1u32).to_u8() },
+        withdrawn_authority: if wau_i == 0u32 { 255u8 } else { (wau_i - 1u32).to_u8() },
+        withdrawn_slot: if ws_i == 0u32 { 255u8 } else { (ws_i - 1u32).to_u8() },
+        withdrawn_unlock_slot: if wu_i == 0u32 { 255u8 } else { (wu_i + 1u32).to_u8() },
+    })
+}
+
+pub fn action_id_of(a: TimelockAction) -> u32 {
+    match a {
+        .Tick => 0u32,
+        .RotateAuthorityByA => 1u32,
+        .RotateAuthorityByB => 2u32,
+        .ExtendUnlockByA => 3u32,
+        .ExtendUnlockByB => 4u32,
+        .WithdrawByA => 5u32,
+        .WithdrawByB => 6u32,
+    }
+}
+
+pub fn action_name_str(a: TimelockAction) -> str {
+    match a {
+        .Tick => "tick",
+        .RotateAuthorityByA => "rotate_authority_by_A",
+        .RotateAuthorityByB => "rotate_authority_by_B",
+        .ExtendUnlockByA => "extend_unlock_by_A",
+        .ExtendUnlockByB => "extend_unlock_by_B",
+        .WithdrawByA => "withdraw_by_A",
+        .WithdrawByB => "withdraw_by_B",
+    }
+}
+
+pub fn action_from_id(id: u32) -> Option<TimelockAction> {
+    if id == 0u32 { Option.Some(.Tick) }
+    else if id == 1u32 { Option.Some(.RotateAuthorityByA) }
+    else if id == 2u32 { Option.Some(.RotateAuthorityByB) }
+    else if id == 3u32 { Option.Some(.ExtendUnlockByA) }
+    else if id == 4u32 { Option.Some(.ExtendUnlockByB) }
+    else if id == 5u32 { Option.Some(.WithdrawByA) }
+    else if id == 6u32 { Option.Some(.WithdrawByB) }
+    else { Option.None }
+}
+
+pub fn step_timelock(guarded: bool, s: TimelockState, a: TimelockAction) -> Option<TimelockState> {
+    match a {
+        .Tick => {
+            if s.slot >= 4u8 { return Option.None }
+            Option.Some(TimelockState {
+                slot: s.slot + 1u8,
+                unlock_slot: s.unlock_slot,
+                authority: s.authority,
+                withdrawn: s.withdrawn,
+                withdrawn_actor: s.withdrawn_actor,
+                withdrawn_authority: s.withdrawn_authority,
+                withdrawn_slot: s.withdrawn_slot,
+                withdrawn_unlock_slot: s.withdrawn_unlock_slot,
+            })
+        }
+        .RotateAuthorityByA => {
+            if s.withdrawn || s.authority != 0u8 { return Option.None }
+            Option.Some(TimelockState {
+                slot: s.slot,
+                unlock_slot: s.unlock_slot,
+                authority: 1u8,
+                withdrawn: s.withdrawn,
+                withdrawn_actor: s.withdrawn_actor,
+                withdrawn_authority: s.withdrawn_authority,
+                withdrawn_slot: s.withdrawn_slot,
+                withdrawn_unlock_slot: s.withdrawn_unlock_slot,
+            })
+        }
+        .RotateAuthorityByB => {
+            if s.withdrawn || s.authority != 1u8 { return Option.None }
+            Option.Some(TimelockState {
+                slot: s.slot,
+                unlock_slot: s.unlock_slot,
+                authority: 0u8,
+                withdrawn: s.withdrawn,
+                withdrawn_actor: s.withdrawn_actor,
+                withdrawn_authority: s.withdrawn_authority,
+                withdrawn_slot: s.withdrawn_slot,
+                withdrawn_unlock_slot: s.withdrawn_unlock_slot,
+            })
+        }
+        .ExtendUnlockByA => {
+            if s.withdrawn || s.authority != 0u8 || s.unlock_slot >= 4u8 { return Option.None }
+            Option.Some(TimelockState {
+                slot: s.slot,
+                unlock_slot: s.unlock_slot + 1u8,
+                authority: s.authority,
+                withdrawn: s.withdrawn,
+                withdrawn_actor: s.withdrawn_actor,
+                withdrawn_authority: s.withdrawn_authority,
+                withdrawn_slot: s.withdrawn_slot,
+                withdrawn_unlock_slot: s.withdrawn_unlock_slot,
+            })
+        }
+        .ExtendUnlockByB => {
+            if s.withdrawn || s.authority != 1u8 || s.unlock_slot >= 4u8 { return Option.None }
+            Option.Some(TimelockState {
+                slot: s.slot,
+                unlock_slot: s.unlock_slot + 1u8,
+                authority: s.authority,
+                withdrawn: s.withdrawn,
+                withdrawn_actor: s.withdrawn_actor,
+                withdrawn_authority: s.withdrawn_authority,
+                withdrawn_slot: s.withdrawn_slot,
+                withdrawn_unlock_slot: s.withdrawn_unlock_slot,
+            })
+        }
+        .WithdrawByA => {
+            if s.withdrawn || s.authority != 0u8 { return Option.None }
+            if guarded && s.slot < s.unlock_slot { return Option.None }
+            Option.Some(TimelockState {
+                slot: s.slot,
+                unlock_slot: s.unlock_slot,
+                authority: s.authority,
+                withdrawn: true,
+                withdrawn_actor: 0u8,
+                withdrawn_authority: s.authority,
+                withdrawn_slot: s.slot,
+                withdrawn_unlock_slot: s.unlock_slot,
+            })
+        }
+        .WithdrawByB => {
+            if s.withdrawn || s.authority != 1u8 { return Option.None }
+            if guarded && s.slot < s.unlock_slot { return Option.None }
+            Option.Some(TimelockState {
+                slot: s.slot,
+                unlock_slot: s.unlock_slot,
+                authority: s.authority,
+                withdrawn: true,
+                withdrawn_actor: 1u8,
+                withdrawn_authority: s.authority,
+                withdrawn_slot: s.slot,
+                withdrawn_unlock_slot: s.unlock_slot,
+            })
+        }
+    }
+}
+
+pub fn check_invariants_ok(s: TimelockState) -> bool {
+    let domain_ok: bool = (s.slot <= 4u8) && (s.unlock_slot >= 2u8) && (s.unlock_slot <= 4u8) && (s.authority <= 1u8)
+    if !s.withdrawn {
+        let ev_ok: bool = s.withdrawn_actor == 255u8
+            && s.withdrawn_authority == 255u8
+            && s.withdrawn_slot == 255u8
+            && s.withdrawn_unlock_slot == 255u8
+        return domain_ok && ev_ok
+    }
+    let ev_ok: bool = s.withdrawn_actor <= 1u8
+        && s.withdrawn_authority <= 1u8
+        && s.withdrawn_slot <= s.slot
+        && s.withdrawn_unlock_slot == s.unlock_slot
+        && s.withdrawn_authority == s.authority
+    let time_ok: bool = s.withdrawn_slot >= s.withdrawn_unlock_slot
+    let auth_ok: bool = s.withdrawn_actor == s.withdrawn_authority
+    domain_ok && ev_ok && time_ok && auth_ok
+}
+
+impl verify.Named<TimelockAction> for TimelockModel {
+    fn action_name(_m: TimelockModel, a: TimelockAction) -> str {
+        action_name_str(a)
+    }
+}
+
+impl verify.Model<TimelockState, TimelockAction> for TimelockModel {
+    fn init(_m: TimelockModel, mut out: Vec<TimelockState>) {
+        out.push(initial_state())
+    }
+
+    fn actions(m: TimelockModel, s: TimelockState, mut out: Vec<TimelockAction>) {
+        if s.slot < 4u8 { out.push(.Tick) }
+        if !s.withdrawn && s.authority == 0u8 { out.push(.RotateAuthorityByA) }
+        if !s.withdrawn && s.authority == 1u8 { out.push(.RotateAuthorityByB) }
+        if !s.withdrawn && s.authority == 0u8 && s.unlock_slot < 4u8 { out.push(.ExtendUnlockByA) }
+        if !s.withdrawn && s.authority == 1u8 && s.unlock_slot < 4u8 { out.push(.ExtendUnlockByB) }
+        if !s.withdrawn && s.authority == 0u8 && (!m.guarded || s.slot >= s.unlock_slot) { out.push(.WithdrawByA) }
+        if !s.withdrawn && s.authority == 1u8 && (!m.guarded || s.slot >= s.unlock_slot) { out.push(.WithdrawByB) }
+    }
+
+    fn step(m: TimelockModel, s: TimelockState, a: TimelockAction) -> Option<TimelockState> {
+        step_timelock(m.guarded, s, a)
+    }
+
+    fn check(_m: TimelockModel, s: TimelockState, mut broken: Vec<verify.FailureId>) {
+        let domain_ok: bool = (s.slot <= 4u8) && (s.unlock_slot >= 2u8) && (s.unlock_slot <= 4u8) && (s.authority <= 1u8)
+        if !domain_ok {
+            broken.push(verify.FailureId.invariant("domain_bounds", verify.FailureKind.Custom("M2_DOMAIN_BOUNDS")))
+        }
+        if !s.withdrawn {
+            let ev_ok: bool = s.withdrawn_actor == 255u8
+                && s.withdrawn_authority == 255u8
+                && s.withdrawn_slot == 255u8
+                && s.withdrawn_unlock_slot == 255u8
+            if !ev_ok {
+                broken.push(verify.FailureId.invariant("event_consistency", verify.FailureKind.Custom("M2_EVENT_CONSISTENCY")))
+            }
+        } else {
+            let ev_ok: bool = s.withdrawn_actor <= 1u8
+                && s.withdrawn_authority <= 1u8
+                && s.withdrawn_slot <= s.slot
+                && s.withdrawn_unlock_slot == s.unlock_slot
+                && s.withdrawn_authority == s.authority
+            if !ev_ok {
+                broken.push(verify.FailureId.invariant("event_consistency", verify.FailureKind.Custom("M2_EVENT_CONSISTENCY")))
+            }
+            if s.withdrawn_slot < s.withdrawn_unlock_slot {
+                broken.push(verify.FailureId.invariant("unlock_time", verify.FailureKind.Custom("M2_UNLOCK_TIME")))
+            }
+            if s.withdrawn_actor != s.withdrawn_authority {
+                broken.push(verify.FailureId.invariant("authority_match", verify.FailureKind.Custom("M2_AUTHORITY_MATCH")))
+            }
+        }
+    }
+}
+
+priv fn push_state_obj(mut out: std.bytes.Bytes, s: TimelockState) {
+    out.push_str("{\"authority\":")
+    common.push_opt_auth(mut out, s.authority)
+    out.push_str(",\"slot\":")
+    out.push_u64(s.slot.to_u64())
+    out.push_str(",\"unlockSlot\":")
+    out.push_u64(s.unlock_slot.to_u64())
+    out.push_str(",\"withdrawn\":")
+    common.push_bool(mut out, s.withdrawn)
+    out.push_str(",\"withdrawnActor\":")
+    common.push_opt_auth(mut out, s.withdrawn_actor)
+    out.push_str(",\"withdrawnAuthority\":")
+    common.push_opt_auth(mut out, s.withdrawn_authority)
+    out.push_str(",\"withdrawnSlot\":")
+    common.push_opt_u8(mut out, s.withdrawn_slot)
+    out.push_str(",\"withdrawnUnlockSlot\":")
+    common.push_opt_u8(mut out, s.withdrawn_unlock_slot)
+    out.push_str("}")
+}
+
+priv fn push_witness_json(mut out: std.bytes.Bytes, guarded: bool, inv_id: str, fid: str, detail: str, steps: Vec<TimelockAction>) {
+    out.push_str(",\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"witnessStepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"witnessActions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"witness\":{\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"failureId\":")
+    common.push_json_escaped(mut out, fid)
+    out.push_str(",\"detail\":")
+    common.push_json_escaped(mut out, detail)
+    out.push_str(",\"stepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"initialStateId\":0,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"actions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"steps\":[")
+    let cur = initial_state()
+    out.push_str("{\"step\":0,\"action\":null,\"actionId\":null,\"stateId\":")
+    out.push_u64(state_to_id(cur).to_u64())
+    out.push_str(",\"state\":")
+    push_state_obj(mut out, cur)
+    out.push_str(",\"invariantHolds\":")
+    common.push_bool(mut out, check_invariants_ok(cur))
+    out.push_str("}")
+    for i: u64 in 0..steps.len() {
+        let act: TimelockAction = steps[i]
+        let nxt: TimelockState = match step_timelock(guarded, cur, act) {
+            .Some(s2) => s2,
+            .None => cur,
+        }
+        cur = nxt
+        out.push_str(",{\"step\":")
+        out.push_u64(i + 1u64)
+        out.push_str(",\"action\":")
+        common.push_json_escaped(mut out, action_name_str(act))
+        out.push_str(",\"actionId\":")
+        out.push_u64(action_id_of(act).to_u64())
+        out.push_str(",\"stateId\":")
+        out.push_u64(state_to_id(cur).to_u64())
+        out.push_str(",\"state\":")
+        push_state_obj(mut out, cur)
+        out.push_str(",\"invariantHolds\":")
+        common.push_bool(mut out, check_invariants_ok(cur))
+        out.push_str("}")
+    }
+    out.push_str("]}")
+}
+
+pub fn run_metadata_json(guarded: bool) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(3584u64)
+    let mkey: str = if guarded { "m2-guarded" } else { "m2-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    out.push_str("{\"abiVersion\":\"al9-engine-v1\",\"compilerVersion\":\"0.0.24\",\"compilerCommit\":\"41b020de0f8213cccfbd1d538d937ca0eb4b9c1a\",\"verifyLibrary\":\"pkg/verify 0.1.0\",\"engine\":\"blood-pkg-verify\",\"modelKey\":")
+    common.push_json_escaped(mut out, mkey)
+    out.push_str(",\"modelId\":\"M2-timelock-expiry\",\"shortId\":\"M2\",\"title\":\"M2 · Timelock Expiry\",\"variant\":")
+    common.push_json_escaped(mut out, variant)
+    out.push_str(",\"description\":")
+    if guarded {
+        common.push_json_escaped(mut out, "Slot-gated timelock withdrawal model with authority rotation and unlock extension (guarded). Enforces slot >= unlockSlot on withdrawal, records immutable event metadata, and freezes settlement afterward while allowing time ticks.")
+    } else {
+        common.push_json_escaped(mut out, "Timelock expiry teaching model (unguarded). Omits the slot >= unlockSlot check on withdrawal so BFS catches immediate early withdrawal at depth 1; advancing slot via tick never erases the recorded violation.")
+    }
+    out.push_str(",\"initialStateId\":0,\"stateIdDomainSize\":12960,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"finiteDomains\":[{\"field\":\"slot\",\"type\":\"u8\",\"domain\":[0,1,2,3,4],\"initial\":0,\"role\":\"Current modeled slot\"},{\"field\":\"unlockSlot\",\"type\":\"u8\",\"domain\":[2,3,4],\"initial\":2,\"role\":\"Configured unlock slot threshold\"},{\"field\":\"authority\",\"type\":\"enum\",\"domain\":[\"A\",\"B\"],\"initial\":\"A\",\"role\":\"Current active authority\"},{\"field\":\"withdrawn\",\"type\":\"bool\",\"domain\":[false,true],\"initial\":false,\"role\":\"Whether withdrawal has occurred\"},{\"field\":\"withdrawnActor\",\"type\":\"enum|null\",\"domain\":[null,\"A\",\"B\"],\"initial\":null,\"role\":\"Actor recorded at withdrawal\"},{\"field\":\"withdrawnAuthority\",\"type\":\"enum|null\",\"domain\":[null,\"A\",\"B\"],\"initial\":null,\"role\":\"Active authority recorded at withdrawal\"},{\"field\":\"withdrawnSlot\",\"type\":\"u8|null\",\"domain\":[null,0,1,2,3,4],\"initial\":null,\"role\":\"Slot recorded at withdrawal\"},{\"field\":\"withdrawnUnlockSlot\",\"type\":\"u8|null\",\"domain\":[null,2,3,4],\"initial\":null,\"role\":\"Unlock threshold recorded at withdrawal\"}]")
+    out.push_str(",\"actionOrder\":[\"tick\",\"rotate_authority_by_A\",\"rotate_authority_by_B\",\"extend_unlock_by_A\",\"extend_unlock_by_B\",\"withdraw_by_A\",\"withdraw_by_B\"]")
+    if guarded {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"tick\",\"guard\":\"slot < 4\",\"effect\":\"slot += 1\"},{\"id\":1,\"action\":\"rotate_authority_by_A\",\"guard\":\"!withdrawn && authority == A\",\"effect\":\"authority = B\"},{\"id\":2,\"action\":\"rotate_authority_by_B\",\"guard\":\"!withdrawn && authority == B\",\"effect\":\"authority = A\"},{\"id\":3,\"action\":\"extend_unlock_by_A\",\"guard\":\"!withdrawn && authority == A && unlockSlot < 4\",\"effect\":\"unlockSlot += 1\"},{\"id\":4,\"action\":\"extend_unlock_by_B\",\"guard\":\"!withdrawn && authority == B && unlockSlot < 4\",\"effect\":\"unlockSlot += 1\"},{\"id\":5,\"action\":\"withdraw_by_A\",\"guard\":\"!withdrawn && authority == A && slot >= unlockSlot\",\"effect\":\"withdrawn = true; record event\"},{\"id\":6,\"action\":\"withdraw_by_B\",\"guard\":\"!withdrawn && authority == B && slot >= unlockSlot\",\"effect\":\"withdrawn = true; record event\"}]")
+    } else {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"tick\",\"guard\":\"slot < 4\",\"effect\":\"slot += 1\"},{\"id\":1,\"action\":\"rotate_authority_by_A\",\"guard\":\"!withdrawn && authority == A\",\"effect\":\"authority = B\"},{\"id\":2,\"action\":\"rotate_authority_by_B\",\"guard\":\"!withdrawn && authority == B\",\"effect\":\"authority = A\"},{\"id\":3,\"action\":\"extend_unlock_by_A\",\"guard\":\"!withdrawn && authority == A && unlockSlot < 4\",\"effect\":\"unlockSlot += 1\"},{\"id\":4,\"action\":\"extend_unlock_by_B\",\"guard\":\"!withdrawn && authority == B && unlockSlot < 4\",\"effect\":\"unlockSlot += 1\"},{\"id\":5,\"action\":\"withdraw_by_A\",\"guard\":\"!withdrawn && authority == A (slot >= unlockSlot omitted)\",\"effect\":\"withdrawn = true; record event\"},{\"id\":6,\"action\":\"withdraw_by_B\",\"guard\":\"!withdrawn && authority == B (slot >= unlockSlot omitted)\",\"effect\":\"withdrawn = true; record event\"}]")
+    }
+    out.push_str(",\"assumptions\":[\"Discrete monotonic clock slots 0..4; initial slot 0, initial unlockSlot 2.\",\"Authority starts at A and may rotate between A and B or extend unlockSlot by 1 up to 4 before withdrawal.\",\"Withdrawal records actor, active authority, slot, and unlockSlot at the event and freezes settlement permanently.\",\"Time ticks may continue after withdrawal without altering recorded event fields.\"]")
+    out.push_str(",\"invariants\":[{\"id\":\"M2_DOMAIN_BOUNDS\",\"formula\":\"0 <= slot <= 4 && 2 <= unlockSlot <= 4\",\"description\":\"Slot and unlock threshold remain within declared finite bounds.\"},{\"id\":\"M2_EVENT_CONSISTENCY\",\"formula\":\"(!withdrawn => withdrawn* == null) && (withdrawn => withdrawn* recorded & frozen)\",\"description\":\"Recorded event fields exist iff withdrawn and never drift under subsequent ticks.\"},{\"id\":\"M2_UNLOCK_TIME\",\"formula\":\"withdrawn => withdrawnSlot >= withdrawnUnlockSlot\",\"description\":\"Withdrawal occurred at or after unlockSlot, evaluated on the frozen event snapshot.\"},{\"id\":\"M2_AUTHORITY_MATCH\",\"formula\":\"withdrawn => withdrawnActor == withdrawnAuthority\",\"description\":\"Withdrawing actor matched active authority at withdrawal time.\"}]")
+    if guarded {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"PASS\",\"discoveredStates\":50,\"examinedEdges\":94,\"maxStateDepth\":8,\"rawVerifyDepth\":8,\"summary\":\"Exhaustive PASS over 50 reachable states and 94 edges at max depth 8; exact unlock, extended unlock, and rotated authority B withdrawals are all reachable.\"}")
+    } else {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"FAIL\",\"violatedInvariantId\":\"M2_UNLOCK_TIME\",\"witnessStepCount\":1,\"witnessActions\":[\"withdraw_by_A\"],\"summary\":\"FAIL at depth 1 via withdraw_by_A at slot 0 (< unlockSlot 2); subsequent ticks to slot 4 never erase the violation.\"}")
+    }
+    out.push_str(",\"knownLimitations\":[\"Abstracts away Solana Clock sysvar drift, rent exemption, CPI side effects, and multi-authority governance.\",\"Finite 5-slot horizon does not verify deployed on-chain bytecode.\"]")
+    out.push_str(",\"disclaimer\":")
+    common.push_json_escaped(mut out, common.synthetic_disclaimer())
+    out.push_str("}")
+    out
+}
+
+pub fn run_verify_json(guarded: bool, max_states_u32: u32, max_edges_u32: u32, max_depth_u32: u32) -> std.bytes.Bytes {
+    let model = TimelockModel { guarded }
+    let mkey: str = if guarded { "m2-guarded" } else { "m2-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    let out = std.bytes.Bytes.with_capacity(4096u64)
+
+    if max_edges_u32 != 0xFFFF_FFFFu32 {
+        let res = common.explore_bounded<TimelockModel, TimelockState, TimelockAction>(
+            mkey,
+            model,
+            max_states_u32.to_u64(),
+            max_edges_u32.to_u64(),
+            max_depth_u32.to_u64(),
+        )
+        let exact_unlock_a: bool = false
+        let extended_unlock_3: bool = false
+        let rotated_auth_b: bool = false
+        for i: u64 in 0..res.states.len() {
+            let st: TimelockState = res.states[i]
+            if st.withdrawn && st.withdrawn_actor == 0u8 && st.withdrawn_slot == 2u8 && st.withdrawn_unlock_slot == 2u8 {
+                exact_unlock_a = true
+            }
+            if st.withdrawn && st.withdrawn_slot == 3u8 && st.withdrawn_unlock_slot == 3u8 {
+                extended_unlock_3 = true
+            }
+            if st.withdrawn && st.withdrawn_actor == 1u8 && st.withdrawn_authority == 1u8 {
+                rotated_auth_b = true
+            }
+        }
+        common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify-bounded", model_key: mkey, model_id: "M2-timelock-expiry", short_id: "M2", variant })
+        out.push_str(",\"verdict\":")
+        common.push_json_escaped(mut out, res.verdict)
+        out.push_str(",\"verifyProofKind\":")
+        common.push_json_escaped(mut out, res.proof_kind)
+        out.push_str(",\"terminationReason\":")
+        common.push_json_escaped(mut out, res.termination_reason)
+        out.push_str(",\"discoveredStates\":")
+        out.push_u64(res.discovered_states)
+        out.push_str(",\"examinedEdges\":")
+        out.push_u64(res.examined_edges)
+        out.push_str(",\"maxStateDepth\":")
+        out.push_u64(res.max_state_depth)
+        out.push_str(",\"rawVerifyDepth\":")
+        out.push_u64(res.raw_verify_depth)
+        out.push_str(",\"spaceExhausted\":")
+        common.push_bool(mut out, res.space_exhausted)
+        if res.verdict == "PASS" {
+            out.push_str(",\"positiveReachability\":{\"exactUnlockA\":")
+            common.push_bool(mut out, exact_unlock_a)
+            out.push_str(",\"extendedUnlock3\":")
+            common.push_bool(mut out, extended_unlock_3)
+            out.push_str(",\"rotatedAuthorityB\":")
+            common.push_bool(mut out, rotated_auth_b)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        } else if res.verdict == "FAIL" {
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, res.violated_invariant, res.failure_id, res.detail, res.witness_steps)
+            out.push_str("}")
+        } else {
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        return out
+    }
+
+    let sp = verify.spec<TimelockModel, TimelockState, TimelockAction>(model)
+    let opt_states: Option<u64> = if max_states_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_states_u32.to_u64()) }
+    let opt_depth: Option<u64> = if max_depth_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_depth_u32.to_u64()) }
+    let opts = verify.ExploreOptions {
+        name: mkey.clone(),
+        max_states: opt_states,
+        max_depth: opt_depth,
+        deadlock: false,
+    }
+    let found = sp.try_explore(opts)
+    let states_len: u64 = found.space.states_len()
+    let edges_len: u64 = found.space.generated_edges()
+    let exhausted: bool = found.space.is_exhausted()
+
+    let max_state_depth: u64 = 0u64
+    let exact_unlock_a: bool = false
+    let extended_unlock_3: bool = false
+    let rotated_auth_b: bool = false
+    for i: u64 in 0..states_len {
+        let sid: verify.StateId = std.arena.Ordinal.of(i)
+        let tr: Vec<TimelockAction> = found.space.trace(sid)
+        if tr.len() > max_state_depth {
+            max_state_depth = tr.len()
+        }
+        match found.space.get_cloned(i) {
+            .Some(st) => {
+                if st.withdrawn && st.withdrawn_actor == 0u8 && st.withdrawn_slot == 2u8 && st.withdrawn_unlock_slot == 2u8 {
+                    exact_unlock_a = true
+                }
+                if st.withdrawn && st.withdrawn_slot == 3u8 && st.withdrawn_unlock_slot == 3u8 {
+                    extended_unlock_3 = true
+                }
+                if st.withdrawn && st.withdrawn_actor == 1u8 && st.withdrawn_authority == 1u8 {
+                    rotated_auth_b = true
+                }
+            }
+            .None => {}
+        }
+    }
+
+    common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify", model_key: mkey, model_id: "M2-timelock-expiry", short_id: "M2", variant })
+    match found.verdict {
+        .Proved { stats } => {
+            let raw_depth: u64 = match stats {
+                .Graph { depth, .. } => depth.to_u64(),
+                .Linear { .. } => 0u64,
+            }
+            out.push_str(",\"verdict\":\"PASS\",\"verifyProofKind\":\"Proved\",\"terminationReason\":\"EXHAUSTIVE\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(raw_depth)
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":{\"exactUnlockA\":")
+            common.push_bool(mut out, exact_unlock_a)
+            out.push_str(",\"extendedUnlock3\":")
+            common.push_bool(mut out, extended_unlock_3)
+            out.push_str(",\"rotatedAuthorityB\":")
+            common.push_bool(mut out, rotated_auth_b)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Bounded { states, edges, depth, reason } => {
+            let reason_str: str = match reason {
+                .MaxStates => "MAX_STATES",
+                .MaxDepth => "MAX_DEPTH",
+            }
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Bounded\",\"terminationReason\":")
+            common.push_json_escaped(mut out, reason_str)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(depth.to_u64())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Violated { id, detail, witness, .. } => {
+            let steps: Vec<TimelockAction> = match witness {
+                .Trace { steps, .. } => steps,
+                .Lasso { stem, .. } => stem,
+                .Edge { steps, .. } => steps,
+                .Tape { .. } => [],
+            }
+            let inv_id: str = match id.kind {
+                .Custom(label) => label,
+                _ => id.kind.text(),
+            }
+            out.push_str(",\"verdict\":\"FAIL\",\"verifyProofKind\":\"Violated\",\"terminationReason\":\"VIOLATION\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(steps.len())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, inv_id, id.text(), detail, steps)
+            out.push_str("}")
+        }
+        .Sampled { .. } => {
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Sampled\",\"terminationReason\":\"SAMPLED\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Unknown { detail, .. } => {
+            out.push_str(",\"verdict\":\"ERROR\",\"verifyProofKind\":\"Unknown\",\"terminationReason\":\"UNKNOWN\",\"detail\":")
+            common.push_json_escaped(mut out, detail)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+    }
+    out
+}
+
+pub fn step_by_id(guarded: bool, state_id: u32, action_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    let a = match action_from_id(action_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    match step_timelock(guarded, s, a) {
+        .Some(nxt) => state_to_id(nxt).to_i32(),
+        .None => -1i32,
+    }
+}
+
+pub fn check_state_by_id(state_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    if check_invariants_ok(s) { 1i32 } else { 0i32 }
+}
+
+pub fn actions_mask_by_id(guarded: bool, state_id: u32) -> u32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return 0u32,
+    }
+    let mask: u32 = 0u32
+    if s.slot < 4u8 { mask = mask | 1u32 }
+    if !s.withdrawn && s.authority == 0u8 { mask = mask | 2u32 }
+    if !s.withdrawn && s.authority == 1u8 { mask = mask | 4u32 }
+    if !s.withdrawn && s.authority == 0u8 && s.unlock_slot < 4u8 { mask = mask | 8u32 }
+    if !s.withdrawn && s.authority == 1u8 && s.unlock_slot < 4u8 { mask = mask | 16u32 }
+    if !s.withdrawn && s.authority == 0u8 && (!guarded || s.slot >= s.unlock_slot) { mask = mask | 32u32 }
+    if !s.withdrawn && s.authority == 1u8 && (!guarded || s.slot >= s.unlock_slot) { mask = mask | 64u32 }
+    mask
+}

@@ -1,0 +1,13 @@
+{
+  "name": "al9-merkle-drop-client",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Airlock Nine experimental Solana Devnet localnet integration test suite and wallet-free read-only verifier for airlock_merkle_drop",
+  "dependencies": {
+    "@coral-xyz/anchor": "0.32.1",
+    "@solana/spl-token": "0.4.13",
+    "@solana/web3.js": "1.98.2"
+  }
+}

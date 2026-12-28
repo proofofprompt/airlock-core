@@ -1,0 +1,39 @@
+namespace m3_core;
+
+test "m3 guarded exhaustive check, negative guards, and bounded_bfs parity" {
+    let b = common.explore_bounded<MultisigModel, MultisigState, MultisigAction>("m3_guarded", MultisigModel { guarded: true }, 100000u64, 1000000u64, 0xFFFF_FFFFu64)
+    assert b.verdict == "PASS"
+    assert b.discovered_states == 80u64
+    assert b.examined_edges == 120u64
+    assert b.max_state_depth == 5u64
+    assert b.raw_verify_depth == 5u64
+    assert b.space_exhausted
+
+    assert state_to_id(initial_state()) == 0u32
+    let id_a = step_by_id(true, 0u32, 0u32) // approve_A
+    assert id_a >= 0i32
+    assert step_by_id(true, id_a.to_u32(), 0u32) == -1i32 // dup denied
+    assert step_by_id(true, id_a.to_u32(), 8u32) == -1i32 // execute denied with 1 vote
+    let id_ab = step_by_id(true, id_a.to_u32(), 1u32) // approve_B
+    assert id_ab >= 0i32
+    let id_rot = step_by_id(true, id_ab.to_u32(), 4u32) // rotate_replace_A
+    assert id_rot >= 0i32
+    assert step_by_id(true, id_rot.to_u32(), 8u32) == -1i32 // stale votes cleared
+    assert step_by_id(true, id_rot.to_u32(), 0u32) == -1i32 // replaced A denied
+    assert check_state_by_id(2361960u32) == -1i32
+}
+
+test "m3 teaching fails on retained stale votes at shortest depth 4" {
+    let b = common.explore_bounded<MultisigModel, MultisigState, MultisigAction>("m3_teaching", MultisigModel { guarded: false }, 100000u64, 1000000u64, 0xFFFF_FFFFu64)
+    assert b.verdict == "FAIL"
+    assert b.discovered_states == 229u64
+    assert b.examined_edges == 302u64
+    assert b.max_state_depth == 5u64
+    assert b.raw_verify_depth == 4u64
+    assert b.violated_invariant == "M3_QUALIFYING_QUORUM"
+    assert b.witness_steps.len() == 4u64
+    assert b.witness_steps[0] == MultisigAction.ApproveA
+    assert b.witness_steps[1] == MultisigAction.ApproveB
+    assert b.witness_steps[2] == MultisigAction.RotateReplaceA
+    assert b.witness_steps[3] == MultisigAction.Execute
+}

@@ -1,0 +1,1075 @@
+{
+  "address": "A3gi4iwmFgcayKtDJvDG1irmfVbfc43kFghxy5hWdetT",
+  "metadata": {
+    "name": "airlock_registry",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Airlock Nine production devnet model, counterexample witness, replay attestation, and quest badge registry (SPEC Section 6)"
+  },
+  "instructions": [
+    {
+      "name": "attest_counterexample_replay",
+      "docs": [
+        "Transitions an existing `CounterexampleProof` from `0 (SUBMITTED)` to",
+        "`1 (REPLAY_ATTESTED)` and records `attested_by`, `attested_at_slot`, and `replay_digest`.",
+        "Callable ONLY by the configured `verifier_authority` signer.",
+        "",
+        "SCOPE BOUNDARY: Even `REPLAY_ATTESTED` certifies deterministic replay of the abstract",
+        "finite model ONLY, NOT deployed Solana vault code."
+      ],
+      "discriminator": [
+        114,
+        166,
+        192,
+        206,
+        30,
+        72,
+        193,
+        141
+      ],
+      "accounts": [
+        {
+          "name": "verifier_authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "counterexample_proof",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  111,
+                  102
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "counterexample_proof.model_spec",
+                "account": "CounterexampleProof"
+              },
+              {
+                "kind": "account",
+                "path": "counterexample_proof.finder",
+                "account": "CounterexampleProof"
+              },
+              {
+                "kind": "account",
+                "path": "counterexample_proof.trace_hash",
+                "account": "CounterexampleProof"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "replay_digest",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "init_config",
+      "docs": [
+        "Initializes the singleton `RegistryConfig` PDA (`[b\"config\"]`).",
+        "Callable ONCE by the program's verified BPF upgradeable deployment authority."
+      ],
+      "discriminator": [
+        23,
+        235,
+        115,
+        232,
+        168,
+        96,
+        1,
+        231
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "program",
+          "address": "A3gi4iwmFgcayKtDJvDG1irmfVbfc43kFghxy5hWdetT"
+        },
+        {
+          "name": "program_data"
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "badge_issuer",
+          "type": "pubkey"
+        },
+        {
+          "name": "verifier_authority",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "issue_quest_badge",
+      "docs": [
+        "Issues an immutable quest badge record under PDA:",
+        "`[b\"badge\", season_id.to_le_bytes(), recipient, badge_code.to_le_bytes()]`",
+        "Callable ONLY by the configured `badge_issuer` signer.",
+        "Unique per `(season_id, recipient, badge_code)`."
+      ],
+      "discriminator": [
+        54,
+        237,
+        150,
+        101,
+        163,
+        27,
+        103,
+        0
+      ],
+      "accounts": [
+        {
+          "name": "badge_issuer",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "badge_record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  97,
+                  100,
+                  103,
+                  101
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "season_id"
+              },
+              {
+                "kind": "arg",
+                "path": "recipient"
+              },
+              {
+                "kind": "arg",
+                "path": "badge_code"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "season_id",
+          "type": "u64"
+        },
+        {
+          "name": "recipient",
+          "type": "pubkey"
+        },
+        {
+          "name": "badge_code",
+          "type": "u16"
+        },
+        {
+          "name": "evidence_digest",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "register_model_spec",
+      "docs": [
+        "Registers an immutable model specification digest under PDA:",
+        "`[b\"model\", author, spec_hash]`",
+        "Re-registration of the same `(author, spec_hash)` is rejected by Anchor `init`."
+      ],
+      "discriminator": [
+        165,
+        216,
+        184,
+        117,
+        36,
+        164,
+        97,
+        160
+      ],
+      "accounts": [
+        {
+          "name": "author",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "model_spec",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  111,
+                  100,
+                  101,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "author"
+              },
+              {
+                "kind": "arg",
+                "path": "spec_hash"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "spec_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "metadata_uri",
+          "type": "string"
+        },
+        {
+          "name": "invariant_count",
+          "type": "u16"
+        }
+      ]
+    },
+    {
+      "name": "submit_counterexample",
+      "docs": [
+        "Submits an immutable counterexample witness digest under PDA:",
+        "`[b\"proof\", model_spec, finder, trace_hash]`",
+        "Including `trace_hash` allows multiple distinct witnesses by the same finder while",
+        "rejecting exact duplicates via Anchor `init`.",
+        "Records `status = 0 (SUBMITTED)`."
+      ],
+      "discriminator": [
+        105,
+        231,
+        220,
+        36,
+        51,
+        184,
+        128,
+        72
+      ],
+      "accounts": [
+        {
+          "name": "finder",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "model_spec",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  111,
+                  100,
+                  101,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "model_spec.author",
+                "account": "ModelSpec"
+              },
+              {
+                "kind": "account",
+                "path": "model_spec.spec_hash",
+                "account": "ModelSpec"
+              }
+            ]
+          }
+        },
+        {
+          "name": "counterexample_proof",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  111,
+                  102
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "model_spec"
+              },
+              {
+                "kind": "account",
+                "path": "finder"
+              },
+              {
+                "kind": "arg",
+                "path": "trace_hash"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "trace_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "steps",
+          "type": "u32"
+        }
+      ]
+    },
+    {
+      "name": "update_config",
+      "docs": [
+        "Updates `badge_issuer` and `verifier_authority` on the singleton `RegistryConfig` PDA.",
+        "Callable ONLY by the configured `authority` signer."
+      ],
+      "discriminator": [
+        29,
+        158,
+        252,
+        191,
+        10,
+        83,
+        219,
+        99
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "badge_issuer",
+          "type": "pubkey"
+        },
+        {
+          "name": "verifier_authority",
+          "type": "pubkey"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "BadgeRecord",
+      "discriminator": [
+        2,
+        38,
+        88,
+        9,
+        1,
+        122,
+        36,
+        245
+      ]
+    },
+    {
+      "name": "CounterexampleProof",
+      "discriminator": [
+        150,
+        71,
+        204,
+        139,
+        209,
+        255,
+        98,
+        194
+      ]
+    },
+    {
+      "name": "ModelSpec",
+      "discriminator": [
+        145,
+        73,
+        11,
+        171,
+        81,
+        77,
+        166,
+        2
+      ]
+    },
+    {
+      "name": "RegistryConfig",
+      "discriminator": [
+        23,
+        118,
+        10,
+        246,
+        173,
+        231,
+        243,
+        156
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "ConfigInitialized",
+      "discriminator": [
+        181,
+        49,
+        200,
+        156,
+        19,
+        167,
+        178,
+        91
+      ]
+    },
+    {
+      "name": "ConfigUpdated",
+      "discriminator": [
+        40,
+        241,
+        230,
+        122,
+        11,
+        19,
+        198,
+        194
+      ]
+    },
+    {
+      "name": "CounterexampleReplayAttested",
+      "discriminator": [
+        50,
+        125,
+        100,
+        139,
+        44,
+        237,
+        74,
+        245
+      ]
+    },
+    {
+      "name": "CounterexampleSubmitted",
+      "discriminator": [
+        103,
+        203,
+        170,
+        180,
+        178,
+        128,
+        5,
+        165
+      ]
+    },
+    {
+      "name": "ModelSpecRegistered",
+      "discriminator": [
+        213,
+        205,
+        89,
+        52,
+        86,
+        8,
+        242,
+        58
+      ]
+    },
+    {
+      "name": "QuestBadgeIssued",
+      "discriminator": [
+        216,
+        19,
+        111,
+        193,
+        84,
+        81,
+        232,
+        135
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "EmptyMetadataUri",
+      "msg": "metadata_uri must not be empty"
+    },
+    {
+      "code": 6001,
+      "name": "MetadataUriTooLong",
+      "msg": "metadata_uri exceeds 200 UTF-8 bytes"
+    },
+    {
+      "code": 6002,
+      "name": "ZeroInvariants",
+      "msg": "invariant_count must be greater than zero"
+    },
+    {
+      "code": 6003,
+      "name": "ZeroSteps",
+      "msg": "steps must be greater than zero"
+    },
+    {
+      "code": 6004,
+      "name": "ZeroDigest",
+      "msg": "digest must not be all zeroes"
+    },
+    {
+      "code": 6005,
+      "name": "InvalidPubkey",
+      "msg": "public key must not be the default all-zero key"
+    },
+    {
+      "code": 6006,
+      "name": "InvalidProgramData",
+      "msg": "program_data account does not match program's ProgramData address"
+    },
+    {
+      "code": 6007,
+      "name": "UnauthorizedDeployAuthority",
+      "msg": "signer is not the program upgrade/deployment authority"
+    },
+    {
+      "code": 6008,
+      "name": "UnauthorizedAuthority",
+      "msg": "signer is not the configured registry authority"
+    },
+    {
+      "code": 6009,
+      "name": "UnauthorizedVerifier",
+      "msg": "signer is not the configured verifier_authority"
+    },
+    {
+      "code": 6010,
+      "name": "UnauthorizedBadgeIssuer",
+      "msg": "signer is not the configured badge_issuer"
+    },
+    {
+      "code": 6011,
+      "name": "AlreadyAttested",
+      "msg": "counterexample proof has already been replay-attested"
+    },
+    {
+      "code": 6012,
+      "name": "ZeroSeasonId",
+      "msg": "season_id must be greater than zero"
+    },
+    {
+      "code": 6013,
+      "name": "ZeroBadgeCode",
+      "msg": "badge_code must be greater than zero"
+    }
+  ],
+  "types": [
+    {
+      "name": "BadgeRecord",
+      "docs": [
+        "Unique quest badge issuance record PDA (`[b\"badge\", season_id_le, recipient, badge_code_le]`)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "season_id",
+            "type": "u64"
+          },
+          {
+            "name": "recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "badge_code",
+            "type": "u16"
+          },
+          {
+            "name": "evidence_digest",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "issuer",
+            "type": "pubkey"
+          },
+          {
+            "name": "issued_at_slot",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ConfigInitialized",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "config",
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "badge_issuer",
+            "type": "pubkey"
+          },
+          {
+            "name": "verifier_authority",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ConfigUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "config",
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "badge_issuer",
+            "type": "pubkey"
+          },
+          {
+            "name": "verifier_authority",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CounterexampleProof",
+      "docs": [
+        "Off-chain counterexample witness commitment PDA (`[b\"proof\", model_spec, finder, trace_hash]`).",
+        "",
+        "Explicitly separates unverified submission (`status = 0, SUBMITTED`) from independent replay",
+        "attestation (`status = 1, REPLAY_ATTESTED`). Even `REPLAY_ATTESTED` certifies deterministic",
+        "replay of the abstract finite model ONLY — NOT deployed Solana vault code."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "model_spec",
+            "type": "pubkey"
+          },
+          {
+            "name": "finder",
+            "type": "pubkey"
+          },
+          {
+            "name": "trace_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "steps",
+            "type": "u32"
+          },
+          {
+            "name": "status",
+            "type": "u8"
+          },
+          {
+            "name": "attested_by",
+            "type": "pubkey"
+          },
+          {
+            "name": "attested_at_slot",
+            "type": "u64"
+          },
+          {
+            "name": "replay_digest",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CounterexampleReplayAttested",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "proof",
+            "type": "pubkey"
+          },
+          {
+            "name": "model_spec",
+            "type": "pubkey"
+          },
+          {
+            "name": "attested_by",
+            "type": "pubkey"
+          },
+          {
+            "name": "attested_at_slot",
+            "type": "u64"
+          },
+          {
+            "name": "replay_digest",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CounterexampleSubmitted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "proof",
+            "type": "pubkey"
+          },
+          {
+            "name": "model_spec",
+            "type": "pubkey"
+          },
+          {
+            "name": "finder",
+            "type": "pubkey"
+          },
+          {
+            "name": "trace_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "steps",
+            "type": "u32"
+          },
+          {
+            "name": "status",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ModelSpec",
+      "docs": [
+        "Immutable off-chain model specification digest commitment PDA (`[b\"model\", author, spec_hash]`)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "author",
+            "type": "pubkey"
+          },
+          {
+            "name": "spec_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "invariant_count",
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "metadata_uri",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ModelSpecRegistered",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "model_spec",
+            "type": "pubkey"
+          },
+          {
+            "name": "author",
+            "type": "pubkey"
+          },
+          {
+            "name": "spec_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "invariant_count",
+            "type": "u16"
+          },
+          {
+            "name": "metadata_uri",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "QuestBadgeIssued",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "badge_record",
+            "type": "pubkey"
+          },
+          {
+            "name": "season_id",
+            "type": "u64"
+          },
+          {
+            "name": "recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "badge_code",
+            "type": "u16"
+          },
+          {
+            "name": "evidence_digest",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "issuer",
+            "type": "pubkey"
+          },
+          {
+            "name": "issued_at_slot",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RegistryConfig",
+      "docs": [
+        "Singleton registry governance configuration PDA (`[b\"config\"]`)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "badge_issuer",
+            "type": "pubkey"
+          },
+          {
+            "name": "verifier_authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    }
+  ]
+}

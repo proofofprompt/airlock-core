@@ -1,0 +1,261 @@
+/// Production bounded-edge BFS driver over official Blood `pkg/verify 0.1.0` `verify.Model<S, A>`.
+///
+/// Enforces explicit edge budgets alongside `pkg/verify 0.1.0`:
+/// - Enforces `max_states`, `max_edges`, and `max_depth` natively BEFORE admitting each transition.
+/// - Omits `Space.edges` retention so 1,000,000-edge runs stay <= 8 MiB linear memory.
+/// - Preserves 100% parity with `pkg/verify 0.1.0` check-on-FIFO-dequeue semantics and exposes BOTH
+///   `max_state_depth` (true shortest-path depth) and `raw_verify_depth` (matching `space.blood:699`).
+namespace common;
+
+pub struct BoundedOutcome<S, A> {
+    pub verdict: str,            // "PASS" | "FAIL" | "INCONCLUSIVE" | "ERROR"
+    pub proof_kind: str,         // "Proved" | "Violated" | "Bounded" | "Unknown"
+    pub termination_reason: str, // "EXHAUSTIVE" | "VIOLATION" | "MAX_STATES" | "MAX_EDGES" | "MAX_DEPTH" | "INIT_NONE"
+    pub discovered_states: u64,
+    pub examined_edges: u64,
+    pub max_state_depth: u64,
+    pub raw_verify_depth: u64,
+    pub space_exhausted: bool,
+    pub violated_invariant: str,
+    pub failure_id: str,
+    pub detail: str,
+    pub witness_steps: Vec<A>,
+    pub states: Vec<S>,
+}
+
+priv fn extract_inv_label(id: verify.FailureId) -> str {
+    match id.kind {
+        .Custom(label) => label.clone(),
+        _ => id.kind.text(),
+    }
+}
+
+priv fn reconstruct_trace<A: std.Clone>(
+    parents: Vec<u32>,
+    parent_acts: Vec<Option<A>>,
+    target_idx: u64,
+) -> Vec<A> {
+    let rev: Vec<A> = []
+    let cur: u64 = target_idx
+    while cur < parents.len() {
+        let p: u32 = parents[cur]
+        if p == 0xFFFF_FFFFu32 {
+            break
+        }
+        match parent_acts[cur] {
+            .Some(a) => rev.push(a.clone()),
+            .None => break,
+        }
+        cur = p.to_u64()
+    }
+    rev.reverse()
+    rev
+}
+
+pub fn explore_bounded<M: verify.Model<S, A>, S: std.Clone + std.Eq + std.Hash, A: std.Clone>(
+    name: str,
+    m: M,
+    max_states: u64,
+    max_edges: u64,
+    max_depth: u64,
+) -> BoundedOutcome<S, A> {
+    let unlimited: u64 = 0xFFFF_FFFFu64
+    let init_cap: u64 = if max_states != unlimited && max_states < 1024u64 && max_states > 0u64 {
+        max_states
+    } else {
+        1024u64
+    }
+    let states: Vec<S> = Vec.with_capacity<S>(init_cap)
+    let depths: Vec<u32> = Vec.with_capacity<u32>(init_cap)
+    let parents: Vec<u32> = Vec.with_capacity<u32>(init_cap)
+    let parent_acts: Vec<Option<A>> = Vec.with_capacity<Option<A>>(init_cap)
+    let seen = std.Map.with_capacity<S, u32>(init_cap)
+    let broken: Vec<verify.FailureId> = []
+    let init: Vec<S> = []
+    verify.Model.init(m, mut init)
+
+    if init.len() == 0u64 {
+        return BoundedOutcome<S, A> {
+            verdict: "FAIL",
+            proof_kind: "Violated",
+            termination_reason: "INIT_NONE",
+            discovered_states: 0u64,
+            examined_edges: 0u64,
+            max_state_depth: 0u64,
+            raw_verify_depth: 0u64,
+            space_exhausted: false,
+            violated_invariant: "init_none",
+            failure_id: "init_none",
+            detail: "${name}: Model.init emitted no initial states",
+            witness_steps: [],
+            states,
+        }
+    }
+
+    let hit_states: bool = false
+    let hit_edges: bool = false
+    let hit_depth: bool = false
+    let edges: u64 = 0u64
+    let max_state_depth: u64 = 0u64
+    let raw_verify_depth: u64 = 0u64
+
+    for i: u64 in 0..init.len() {
+        let raw: S = init[i].clone()
+        if seen.contains(raw) { continue }
+        if max_states != unlimited && states.len() >= max_states {
+            hit_states = true
+            break
+        }
+        let sid: u32 = states.len().to_u32()
+        states.push(raw.clone())
+        depths.push(0u32)
+        parents.push(0xFFFF_FFFFu32)
+        parent_acts.push(Option<A>.None)
+        seen.insert(raw, sid)
+    }
+
+    let acts: Vec<A> = []
+    let head: u64 = 0u64
+    while head < states.len() {
+        let s: S = states[head].clone()
+        let d: u32 = depths[head]
+        broken.clear()
+        verify.Model.check(m, s.clone(), mut broken)
+        if broken.len() > 0u64 {
+            let fid = broken[0]
+            let inv_label: str = extract_inv_label(fid)
+            let fid_text: str = fid.text()
+            let trace: Vec<A> = reconstruct_trace<A>(parents, parent_acts, head)
+            let step_len: u64 = trace.len()
+            return BoundedOutcome<S, A> {
+                verdict: "FAIL",
+                proof_kind: "Violated",
+                termination_reason: "VIOLATION",
+                discovered_states: states.len(),
+                examined_edges: edges,
+                max_state_depth,
+                raw_verify_depth: step_len,
+                space_exhausted: false,
+                violated_invariant: inv_label,
+                failure_id: fid_text,
+                detail: "${name}: invariant ${inv_label} violated at depth ${step_len}",
+                witness_steps: trace,
+                states,
+            }
+        }
+        if max_depth != unlimited && d.to_u64() >= max_depth {
+            hit_depth = true
+            head = head + 1u64
+            continue
+        }
+        if hit_states || hit_edges {
+            head = head + 1u64
+            continue
+        }
+        acts.clear()
+        verify.Model.actions(m, s.clone(), mut acts)
+        for ai: u64 in 0..acts.len() {
+            let a: A = acts[ai].clone()
+            match verify.Model.step(m, s.clone(), a.clone()) {
+                .Some(nxt) => {
+                    if max_edges != unlimited && edges >= max_edges {
+                        hit_edges = true
+                        break
+                    }
+                    let nd: u32 = d + 1u32
+                    if seen.contains(nxt) {
+                        edges = edges + 1u64
+                        if nd.to_u64() > raw_verify_depth {
+                            raw_verify_depth = nd.to_u64()
+                        }
+                    } else if max_states != unlimited && states.len() >= max_states {
+                        hit_states = true
+                        break
+                    } else {
+                        edges = edges + 1u64
+                        if nd.to_u64() > raw_verify_depth {
+                            raw_verify_depth = nd.to_u64()
+                        }
+                        if nd.to_u64() > max_state_depth {
+                            max_state_depth = nd.to_u64()
+                        }
+                        let nid: u32 = states.len().to_u32()
+                        states.push(nxt.clone())
+                        depths.push(nd)
+                        parents.push(head.to_u32())
+                        parent_acts.push(Option<A>.Some(a))
+                        seen.insert(nxt, nid)
+                    }
+                }
+                .None => ()
+            }
+        }
+        head = head + 1u64
+    }
+
+    if hit_edges {
+        BoundedOutcome<S, A> {
+            verdict: "INCONCLUSIVE",
+            proof_kind: "Bounded",
+            termination_reason: "MAX_EDGES",
+            discovered_states: states.len(),
+            examined_edges: edges,
+            max_state_depth,
+            raw_verify_depth,
+            space_exhausted: false,
+            violated_invariant: "",
+            failure_id: "",
+            detail: "",
+            witness_steps: [],
+            states,
+        }
+    } else if hit_states {
+        BoundedOutcome<S, A> {
+            verdict: "INCONCLUSIVE",
+            proof_kind: "Bounded",
+            termination_reason: "MAX_STATES",
+            discovered_states: states.len(),
+            examined_edges: edges,
+            max_state_depth,
+            raw_verify_depth,
+            space_exhausted: false,
+            violated_invariant: "",
+            failure_id: "",
+            detail: "",
+            witness_steps: [],
+            states,
+        }
+    } else if hit_depth {
+        BoundedOutcome<S, A> {
+            verdict: "INCONCLUSIVE",
+            proof_kind: "Bounded",
+            termination_reason: "MAX_DEPTH",
+            discovered_states: states.len(),
+            examined_edges: edges,
+            max_state_depth,
+            raw_verify_depth,
+            space_exhausted: false,
+            violated_invariant: "",
+            failure_id: "",
+            detail: "",
+            witness_steps: [],
+            states,
+        }
+    } else {
+        BoundedOutcome<S, A> {
+            verdict: "PASS",
+            proof_kind: "Proved",
+            termination_reason: "EXHAUSTIVE",
+            discovered_states: states.len(),
+            examined_edges: edges,
+            max_state_depth,
+            raw_verify_depth,
+            space_exhausted: true,
+            violated_invariant: "",
+            failure_id: "",
+            detail: "",
+            witness_steps: [],
+            states,
+        }
+    }
+}

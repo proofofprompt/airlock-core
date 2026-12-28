@@ -1,0 +1,406 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://airlock-nine.local/schemas/al9.evidence-bundle.v1.schema.json",
+  "title": "Airlock Nine Shared Deterministic Evidence Bundle (v1)",
+  "description": "Unified canonical evidence bundle schema covering Mode A (curated-wasm) and Mode B (authored-bir). Strictly separates deterministic hashed fields from volatile nonDeterministicObservation and prohibits fabricated witnesses on non-FAIL verdicts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "mode",
+    "model",
+    "engine",
+    "limits",
+    "report",
+    "witness",
+    "digests"
+  ],
+  "$defs": {
+    "sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nullableSha256Hex": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/sha256Hex" }
+      ]
+    },
+    "nonNegInt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nullableNonNegInt": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "integer", "minimum": 0 }
+      ]
+    },
+    "invariantEntry": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "expression": { "type": "string" },
+            "description": { "type": "string" },
+            "provenance": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "stateDiffEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "from", "to"],
+      "properties": {
+        "field": { "type": "string", "minLength": 1 },
+        "from": {},
+        "to": {}
+      }
+    },
+    "witnessStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "action", "resultingState"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 1 },
+        "action": { "type": "string", "minLength": 1 },
+        "args": { "type": "object" },
+        "fromState": { "type": "object" },
+        "resultingState": { "type": "object" },
+        "changedFields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/stateDiffEntry" }
+        },
+        "invariantOk": { "type": "boolean" },
+        "violatedInvariantId": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "minLength": 1 }
+          ]
+        }
+      }
+    },
+    "witnessObject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "violatedInvariantId",
+        "stepCount",
+        "initialState",
+        "actions",
+        "states",
+        "steps"
+      ],
+      "properties": {
+        "violatedInvariantId": { "type": "string", "minLength": 1 },
+        "stepCount": { "$ref": "#/$defs/nonNegInt" },
+        "initialState": { "type": "object" },
+        "actions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "states": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "object" }
+        },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/witnessStep" }
+        },
+        "provenance": { "type": "string" }
+      }
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "al9.evidence-bundle.v1"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["curated-wasm", "authored-bir"]
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "variant",
+        "sourceSha256",
+        "assumptions",
+        "initialState",
+        "finiteDomains",
+        "invariants"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
+        "revision": { "type": "string", "minLength": 1 },
+        "variant": { "type": "string", "minLength": 1 },
+        "sourceSha256": { "$ref": "#/$defs/sha256Hex" },
+        "sourceText": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string" }
+          ]
+        },
+        "assumptions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "initialState": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "object" }
+          ]
+        },
+        "finiteDomains": {
+          "oneOf": [
+            { "type": "object" },
+            {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  { "type": "string" },
+                  { "type": "object" }
+                ]
+              }
+            }
+          ]
+        },
+        "invariants": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/invariantEntry" }
+        },
+        "name": { "type": "string" },
+        "title": { "type": "string" },
+        "namespace": { "type": "string" },
+        "entry": { "type": "string" },
+        "actions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "stateFields": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "object" }
+            ]
+          }
+        },
+        "exclusions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "semanticsVersion": { "type": "string" },
+        "sourcePath": { "type": "string" },
+        "sourceFiles": { "type": "object" }
+      }
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engineId",
+        "compilerVersion",
+        "verifyVersion",
+        "buildId",
+        "wasmSha256",
+        "abi"
+      ],
+      "properties": {
+        "engineId": { "type": "string", "minLength": 1 },
+        "compilerVersion": { "type": "string", "minLength": 1 },
+        "verifyVersion": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "minLength": 1 }
+          ]
+        },
+        "buildId": { "type": "string", "minLength": 1 },
+        "wasmSha256": { "$ref": "#/$defs/sha256Hex" },
+        "vfsSha256": { "$ref": "#/$defs/nullableSha256Hex" },
+        "abi": { "type": "string", "minLength": 1 },
+        "wasmBytes": { "$ref": "#/$defs/nullableNonNegInt" },
+        "vfsBytes": { "$ref": "#/$defs/nullableNonNegInt" },
+        "flags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "dependencyLockDigest": { "$ref": "#/$defs/nullableSha256Hex" },
+        "hostImportsCount": { "$ref": "#/$defs/nullableNonNegInt" },
+        "target": { "type": "string" },
+        "emit": { "type": "string" },
+        "entry": { "type": "string" },
+        "modulePath": { "type": "string" },
+        "pkgVerifyMounted": { "type": "boolean" }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxStates",
+        "maxEdges",
+        "maxDepth",
+        "maxBytes",
+        "wallTimeMs"
+      ],
+      "properties": {
+        "maxStates": { "$ref": "#/$defs/nonNegInt" },
+        "maxEdges": { "$ref": "#/$defs/nonNegInt" },
+        "maxDepth": { "$ref": "#/$defs/nonNegInt" },
+        "maxSteps": { "$ref": "#/$defs/nullableNonNegInt" },
+        "maxBytes": { "$ref": "#/$defs/nonNegInt" },
+        "maxAllocs": { "$ref": "#/$defs/nullableNonNegInt" },
+        "wallTimeMs": { "$ref": "#/$defs/nonNegInt" }
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict",
+        "terminationReason",
+        "discoveredStates",
+        "examinedEdges",
+        "maxStateDepth",
+        "rawVerifyDepth",
+        "witnessDigest"
+      ],
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "INCONCLUSIVE",
+            "ERROR",
+            "CANCELLED",
+            "COMPILE_ERROR"
+          ]
+        },
+        "terminationReason": {
+          "type": "string",
+          "enum": [
+            "EXHAUSTED",
+            "VIOLATION_FOUND",
+            "STATE_LIMIT",
+            "EDGE_LIMIT",
+            "DEPTH_LIMIT",
+            "STEP_LIMIT",
+            "MEMORY_LIMIT",
+            "ALLOC_LIMIT",
+            "TIME_LIMIT",
+            "CANCELLED",
+            "COMPILE_ERROR",
+            "TRAP",
+            "ERROR"
+          ]
+        },
+        "discoveredStates": { "$ref": "#/$defs/nonNegInt" },
+        "examinedEdges": { "$ref": "#/$defs/nonNegInt" },
+        "maxStateDepth": { "$ref": "#/$defs/nonNegInt" },
+        "rawVerifyDepth": { "$ref": "#/$defs/nullableNonNegInt" },
+        "witnessDigest": { "$ref": "#/$defs/nullableSha256Hex" },
+        "violatedInvariantId": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "minLength": 1 }
+          ]
+        },
+        "vmSteps": { "$ref": "#/$defs/nullableNonNegInt" },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "object" }
+            ]
+          }
+        },
+        "provenance": { "type": "object" }
+      }
+    },
+    "witness": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/witnessObject" }
+      ]
+    },
+    "digests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "descriptorDigest",
+        "buildDigest",
+        "witnessDigest",
+        "reportDigest",
+        "bundleDigest"
+      ],
+      "properties": {
+        "descriptorDigest": { "$ref": "#/$defs/sha256Hex" },
+        "buildDigest": { "$ref": "#/$defs/sha256Hex" },
+        "witnessDigest": { "$ref": "#/$defs/nullableSha256Hex" },
+        "reportDigest": { "$ref": "#/$defs/sha256Hex" },
+        "bundleDigest": { "$ref": "#/$defs/sha256Hex" }
+      }
+    },
+    "nonDeterministicObservation": {
+      "description": "Strictly excluded from all deterministic SHA-256 digests. Contains volatile runtime observations such as elapsed wall-time timings, host JS heap measurements, WASM memory usage, local export timestamps, or legacy import notices.",
+      "oneOf": [
+        { "type": "null" },
+        { "type": "object" }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "report": {
+            "properties": { "verdict": { "const": "FAIL" } },
+            "required": ["verdict"]
+          }
+        },
+        "required": ["report"]
+      },
+      "then": {
+        "properties": {
+          "witness": { "$ref": "#/$defs/witnessObject" },
+          "report": {
+            "properties": {
+              "witnessDigest": { "$ref": "#/$defs/sha256Hex" }
+            }
+          },
+          "digests": {
+            "properties": {
+              "witnessDigest": { "$ref": "#/$defs/sha256Hex" }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "witness": { "type": "null" },
+          "report": {
+            "properties": {
+              "witnessDigest": { "type": "null" }
+            }
+          },
+          "digests": {
+            "properties": {
+              "witnessDigest": { "type": "null" }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

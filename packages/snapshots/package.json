@@ -1,0 +1,32 @@
+{
+  "name": "@airlock-nine/snapshots",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Airlock Core deterministic synthetic snapshot pipeline, Merkle v1 tree/proof engine, and zero-dependency read-only browser/Node eligibility client.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/proofofprompt/airlock-core.git",
+    "directory": "packages/snapshots"
+  },
+  "homepage": "https://github.com/proofofprompt/airlock-core/tree/main/packages/snapshots",
+  "exports": {
+    ".": "./src/index.js",
+    "./merkle": "./src/merkle.js",
+    "./eligibility-client": "./src/eligibility-client.js",
+    "./base58": "./src/base58.js",
+    "./sha256": "./src/sha256.js",
+    "./jcs": "./src/jcs.js",
+    "./generate-snapshot": "./src/generate-snapshot.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "generate:golden": "node src/generate-golden.mjs",
+    "generate:season1": "node src/generate-snapshot.mjs --verify-shuffle"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

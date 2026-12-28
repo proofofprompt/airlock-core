@@ -1,0 +1,1003 @@
+{
+  "address": "3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9n6uxW",
+  "metadata": {
+    "name": "airlock_merkle_drop",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Airlock Nine Airlock specification §§ 6-7 Merkle v1 SPL test-mint distribution program (Devnet synthetic fixture only)"
+  },
+  "instructions": [
+    {
+      "name": "claim_quest_allocation",
+      "docs": [
+        "Atomically verifies a claimant's Merkle v1 proof, checks `Clock::get()?.slot < expiry_slot`,",
+        "creates the one-time `ClaimReceipt` PDA (`[b\"claim\", epoch_id_le, claimant]`), updates",
+        "`claimed_total` & `claim_count`, and transfers `amount` from the program-controlled vault PDA",
+        "to the claimant-owned destination token account. Any transfer failure rolls back atomically."
+      ],
+      "discriminator": [
+        155,
+        167,
+        60,
+        14,
+        255,
+        41,
+        194,
+        183
+      ],
+      "accounts": [
+        {
+          "name": "claimant",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "drop_epoch",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  112,
+                  111,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "drop_epoch.epoch_id",
+                "account": "DropEpoch"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "drop_epoch.epoch_id",
+                "account": "DropEpoch"
+              }
+            ]
+          }
+        },
+        {
+          "name": "destination",
+          "writable": true
+        },
+        {
+          "name": "claim_receipt",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  97,
+                  105,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "drop_epoch.epoch_id",
+                "account": "DropEpoch"
+              },
+              {
+                "kind": "account",
+                "path": "claimant"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "proof",
+          "type": {
+            "vec": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "initialize_drop_config",
+      "docs": [
+        "Initializes the singleton `DropConfig` PDA under the deployment authority,",
+        "binding the authorized `publisher` pubkey."
+      ],
+      "discriminator": [
+        110,
+        244,
+        106,
+        164,
+        135,
+        183,
+        193,
+        161
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "program",
+          "address": "3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9n6uxW"
+        },
+        {
+          "name": "program_data"
+        },
+        {
+          "name": "drop_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  114,
+                  111,
+                  112,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "publisher",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "initialize_epoch_vault",
+      "docs": [
+        "Initializes the program-controlled SPL Token vault PDA (`[b\"vault\", epoch_id_le]`)",
+        "so it can be funded prior to calling `publish_epoch_root`."
+      ],
+      "discriminator": [
+        193,
+        207,
+        46,
+        7,
+        152,
+        195,
+        204,
+        41
+      ],
+      "accounts": [
+        {
+          "name": "publisher",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "drop_config"
+          ]
+        },
+        {
+          "name": "drop_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  114,
+                  111,
+                  112,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "epoch_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "epoch_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "publish_epoch_root",
+      "docs": [
+        "Publishes an immutable `DropEpoch` PDA (`[b\"epoch\", epoch_id_le]`) bound to the",
+        "authorized `publisher`, SPL test mint, funded program-controlled vault PDA, Merkle v1 root,",
+        "total allocation, strict expiry slot, and canonical snapshot SHA-256 digest.",
+        "",
+        "Rejects underfunded publication (`vault.amount < total_allocation`), zero allocation,",
+        "non-future expiry slots, and duplicate publication for the same `epoch_id`."
+      ],
+      "discriminator": [
+        8,
+        65,
+        218,
+        115,
+        186,
+        60,
+        195,
+        50
+      ],
+      "accounts": [
+        {
+          "name": "publisher",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "drop_config"
+          ]
+        },
+        {
+          "name": "drop_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  114,
+                  111,
+                  112,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "epoch_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "drop_epoch",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  112,
+                  111,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "epoch_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "epoch_id",
+          "type": "u64"
+        },
+        {
+          "name": "merkle_root",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "total_allocation",
+          "type": "u64"
+        },
+        {
+          "name": "expiry_slot",
+          "type": "u64"
+        },
+        {
+          "name": "snapshot_digest",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "update_publisher",
+      "docs": [
+        "Rotates the authorized `publisher` key under `DropConfig.authority`."
+      ],
+      "discriminator": [
+        232,
+        168,
+        138,
+        214,
+        95,
+        57,
+        224,
+        234
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "drop_config"
+          ]
+        },
+        {
+          "name": "drop_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  114,
+                  111,
+                  112,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "new_publisher",
+          "type": "pubkey"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "ClaimReceipt",
+      "discriminator": [
+        223,
+        233,
+        11,
+        229,
+        124,
+        165,
+        207,
+        28
+      ]
+    },
+    {
+      "name": "DropConfig",
+      "discriminator": [
+        173,
+        29,
+        227,
+        239,
+        72,
+        104,
+        12,
+        203
+      ]
+    },
+    {
+      "name": "DropEpoch",
+      "discriminator": [
+        48,
+        148,
+        64,
+        231,
+        5,
+        225,
+        160,
+        140
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "AllocationClaimed",
+      "discriminator": [
+        21,
+        221,
+        147,
+        215,
+        183,
+        47,
+        37,
+        188
+      ]
+    },
+    {
+      "name": "DropConfigInitialized",
+      "discriminator": [
+        149,
+        160,
+        76,
+        94,
+        244,
+        150,
+        114,
+        5
+      ]
+    },
+    {
+      "name": "EpochRootPublished",
+      "discriminator": [
+        124,
+        124,
+        74,
+        192,
+        93,
+        26,
+        59,
+        207
+      ]
+    },
+    {
+      "name": "EpochVaultInitialized",
+      "discriminator": [
+        231,
+        63,
+        7,
+        52,
+        240,
+        118,
+        71,
+        60
+      ]
+    },
+    {
+      "name": "PublisherUpdated",
+      "discriminator": [
+        169,
+        238,
+        92,
+        110,
+        140,
+        167,
+        198,
+        170
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "UnauthorizedAuthority",
+      "msg": "Unauthorized deployment authority"
+    },
+    {
+      "code": 6001,
+      "name": "UnauthorizedPublisher",
+      "msg": "Unauthorized epoch publisher"
+    },
+    {
+      "code": 6002,
+      "name": "InvalidPublisher",
+      "msg": "Publisher pubkey must not be default"
+    },
+    {
+      "code": 6003,
+      "name": "ZeroTotalAllocation",
+      "msg": "Total allocation must be greater than zero"
+    },
+    {
+      "code": 6004,
+      "name": "ZeroMerkleRoot",
+      "msg": "Merkle root must not be all zeros"
+    },
+    {
+      "code": 6005,
+      "name": "ZeroSnapshotDigest",
+      "msg": "Snapshot digest must not be all zeros"
+    },
+    {
+      "code": 6006,
+      "name": "InvalidExpirySlot",
+      "msg": "Expiry slot must be strictly greater than current slot"
+    },
+    {
+      "code": 6007,
+      "name": "UnderfundedVault",
+      "msg": "Vault token balance is less than total_allocation (underfunded publication rejected)"
+    },
+    {
+      "code": 6008,
+      "name": "InvalidVault",
+      "msg": "Vault account does not match DropEpoch vault"
+    },
+    {
+      "code": 6009,
+      "name": "InvalidVaultAuthority",
+      "msg": "Vault token account authority must be the vault PDA itself"
+    },
+    {
+      "code": 6010,
+      "name": "VaultHasDelegate",
+      "msg": "Vault must not have an external delegate"
+    },
+    {
+      "code": 6011,
+      "name": "VaultHasCloseAuthority",
+      "msg": "Vault must not have an external close authority"
+    },
+    {
+      "code": 6012,
+      "name": "VaultFrozen",
+      "msg": "Vault token account is frozen"
+    },
+    {
+      "code": 6013,
+      "name": "InvalidMint",
+      "msg": "Token account mint does not match epoch mint"
+    },
+    {
+      "code": 6014,
+      "name": "InvalidRecipient",
+      "msg": "Destination token account owner does not match claimant signer"
+    },
+    {
+      "code": 6015,
+      "name": "ZeroClaimAmount",
+      "msg": "Claim amount must be greater than zero"
+    },
+    {
+      "code": 6016,
+      "name": "ProofTooLong",
+      "msg": "Merkle proof exceeds maximum depth"
+    },
+    {
+      "code": 6017,
+      "name": "EpochExpired",
+      "msg": "Epoch has expired (current slot >= expiry_slot)"
+    },
+    {
+      "code": 6018,
+      "name": "InvalidMerkleProof",
+      "msg": "Merkle v1 proof verification failed"
+    },
+    {
+      "code": 6019,
+      "name": "ArithmeticOverflow",
+      "msg": "Arithmetic overflow updating epoch totals"
+    },
+    {
+      "code": 6020,
+      "name": "AllocationExceeded",
+      "msg": "Claim exceeds epoch total_allocation"
+    },
+    {
+      "code": 6021,
+      "name": "InvalidProgramData",
+      "msg": "ProgramData account does not match program's BPF Upgradeable Loader ProgramData PDA"
+    },
+    {
+      "code": 6022,
+      "name": "UnauthorizedUpgradeAuthority",
+      "msg": "Signer is not the verified BPF Upgradeable Loader upgrade authority for this program"
+    }
+  ],
+  "types": [
+    {
+      "name": "AllocationClaimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "drop_epoch",
+            "type": "pubkey"
+          },
+          {
+            "name": "claim_receipt",
+            "type": "pubkey"
+          },
+          {
+            "name": "epoch_id",
+            "type": "u64"
+          },
+          {
+            "name": "claimant",
+            "type": "pubkey"
+          },
+          {
+            "name": "destination",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "claimed_slot",
+            "type": "u64"
+          },
+          {
+            "name": "claimed_total",
+            "type": "u64"
+          },
+          {
+            "name": "claim_count",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClaimReceipt",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "epoch_id",
+            "type": "u64"
+          },
+          {
+            "name": "claimant",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "claimed_slot",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DropConfig",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "publisher",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DropConfigInitialized",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "drop_config",
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "publisher",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DropEpoch",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "epoch_id",
+            "type": "u64"
+          },
+          {
+            "name": "publisher",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "merkle_root",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "snapshot_digest",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "total_allocation",
+            "type": "u64"
+          },
+          {
+            "name": "claimed_total",
+            "type": "u64"
+          },
+          {
+            "name": "claim_count",
+            "type": "u64"
+          },
+          {
+            "name": "expiry_slot",
+            "type": "u64"
+          },
+          {
+            "name": "published_slot",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "vault_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EpochRootPublished",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "drop_epoch",
+            "type": "pubkey"
+          },
+          {
+            "name": "epoch_id",
+            "type": "u64"
+          },
+          {
+            "name": "publisher",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "merkle_root",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "snapshot_digest",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "total_allocation",
+            "type": "u64"
+          },
+          {
+            "name": "expiry_slot",
+            "type": "u64"
+          },
+          {
+            "name": "published_slot",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EpochVaultInitialized",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "epoch_id",
+            "type": "u64"
+          },
+          {
+            "name": "publisher",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PublisherUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "drop_config",
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "old_publisher",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_publisher",
+            "type": "pubkey"
+          }
+        ]
+      }
+    }
+  ]
+}

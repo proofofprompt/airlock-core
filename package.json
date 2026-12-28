@@ -1,0 +1,21 @@
+{
+  "name": "airlock-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source finite-state verification engine, browser-native Blood authoring runtime, canonical evidence/replay library, and deterministic snapshot tooling.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test:evidence": "node packages/evidence/test/run-tests.mjs",
+    "test:engine": "node packages/engine/test/run-tests.mjs",
+    "test:authoring": "node packages/authoring/test/run-tests.mjs",
+    "test:snapshots": "npm --prefix packages/snapshots test",
+    "test:all": "npm run test:evidence && npm run test:engine && npm run test:snapshots",
+    "demo": "node examples/cli-demo/demo.mjs",
+    "hygiene": "node scripts/check-hygiene.mjs",
+    "validate": "bash scripts/validate.sh"
+  }
+}

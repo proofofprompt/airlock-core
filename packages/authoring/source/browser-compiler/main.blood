@@ -1,0 +1,480 @@
+/// AN-R02-A: Browser-hosted Blood v0.0.24 Compiler + BIR Bytecode VM (`blood.eval`)
+/// with offline Virtual Filesystem (`AL9VFS1`) support for `std`, `pkg/verify`, and custom modules.
+namespace browser_compiler;
+
+struct VfsFile {
+    pkg_kind: u8,
+    path: str,
+    batch: str,
+    text: str,
+}
+
+fn write_text(mut dest: [u8], text: str) -> u32 {
+    let data: [u8] = text
+    if data.len() > dest.len() { return 0u32 }
+    for i: u64 in 0..data.len() { dest[i] = data[i] }
+    data.len().to_u32()
+}
+
+fn json_escape(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len() + 16u64)
+    for i: u64 in 0..s.len() {
+        let b = s.byte(i)
+        if b == '"' { out.push_str("\\\"") }
+        else if b == '\\' { out.push_str("\\\\") }
+        else if b == '\n' { out.push_str("\\n") }
+        else if b == '\r' { out.push_str("\\r") }
+        else if b == '\t' { out.push_str("\\t") }
+        else if b < 32u8 { out.push_str(" ") }
+        else { out.push_byte(b) }
+    }
+    out.to_str() ?? ""
+}
+
+fn line_col_of(src: str, offset: u32) -> (u64, u64) {
+    let line: u64 = 1u64
+    let col: u64 = 1u64
+    let limit = if offset.to_u64() < src.len() { offset.to_u64() } else { src.len() }
+    for i: u64 in 0..limit {
+        if src.byte(i) == '\n' {
+            line = line + 1u64
+            col = 1u64
+        } else {
+            col = col + 1u64
+        }
+    }
+    (line, col)
+}
+
+fn format_diags_json(stage: str, item: str, src: str, diags: Vec<blood.Diag>, human: str) -> str {
+    let code = if diags.len() > 0u64 { blood.code_name(diags[0].code) } else { "unknown" }
+    let has_span = false
+    let lo: u32 = 0u32
+    let hi: u32 = 0u32
+    if diags.len() > 0u64 {
+        if diags[0].site is blood.Site.Text { lo: s_lo, hi: s_hi } {
+            has_span = true
+            lo = s_lo
+            hi = s_hi
+        }
+    }
+    let (line, col) = if has_span { line_col_of(src, lo) } else { (0u64, 0u64) }
+    "{\"ok\":false,\"stage\":\"${json_escape(stage)}\",\"item\":\"${json_escape(item)}\",\"code\":\"${json_escape(code)}\",\"diag_count\":${diags.len()},\"span\":{\"lo\":${lo},\"hi\":${hi},\"line\":${line},\"col\":${col}},\"message\":\"${json_escape(human)}\"}"
+}
+
+fn read_u32_le(data: [u8], pos: u64) -> u32 {
+    let b0: u32 = data[pos].to_u32()
+    let b1: u32 = data[pos + 1u64].to_u32()
+    let b2: u32 = data[pos + 2u64].to_u32()
+    let b3: u32 = data[pos + 3u64].to_u32()
+    b0 | (b1 << 8u32) | (b2 << 16u32) | (b3 << 24u32)
+}
+
+fn parse_vfs_pack(data: [u8]) -> Result<Vec<VfsFile>, str> {
+    if data.len() == 0u64 {
+        return Result.Ok([])
+    }
+    if data.len() < 12u64 { return Result.Err("VFS pack too short") }
+    // Magic: AL9VFS1\0
+    if data[0] != 65u8 || data[1] != 76u8 || data[2] != 57u8 || data[3] != 86u8 ||
+       data[4] != 70u8 || data[5] != 83u8 || data[6] != 49u8 || data[7] != 0u8 {
+        return Result.Err("invalid AL9VFS1 pack magic")
+    }
+    let count: u64 = read_u32_le(data, 8u64).to_u64()
+    let pos: u64 = 12u64
+    let out: Vec<VfsFile> = Vec.with_capacity<VfsFile>(count)
+    for _i: u64 in 0..count {
+        if pos + 1u64 > data.len() { return Result.Err("truncated pkg_kind") }
+        let pkg_kind: u8 = data[pos]
+        pos = pos + 1u64
+
+        if pos + 4u64 > data.len() { return Result.Err("truncated path_len") }
+        let path_len: u64 = read_u32_le(data, pos).to_u64()
+        pos = pos + 4u64
+        if pos + path_len > data.len() { return Result.Err("truncated path") }
+        let path: str = try { std.text.from_utf8_slice(data[pos..pos + path_len])? } catch {
+            _ => return Result.Err("invalid utf8 in path")
+        }
+        pos = pos + path_len
+
+        if pos + 4u64 > data.len() { return Result.Err("truncated batch_len") }
+        let batch_len: u64 = read_u32_le(data, pos).to_u64()
+        pos = pos + 4u64
+        if pos + batch_len > data.len() { return Result.Err("truncated batch") }
+        let batch: str = try { std.text.from_utf8_slice(data[pos..pos + batch_len])? } catch {
+            _ => return Result.Err("invalid utf8 in batch")
+        }
+        pos = pos + batch_len
+
+        if pos + 4u64 > data.len() { return Result.Err("truncated text_len") }
+        let text_len: u64 = read_u32_le(data, pos).to_u64()
+        pos = pos + 4u64
+        if pos + text_len > data.len() { return Result.Err("truncated text") }
+        let text: str = try { std.text.from_utf8_slice(data[pos..pos + text_len])? } catch {
+            _ => return Result.Err("invalid utf8 in text")
+        }
+        pos = pos + text_len
+
+        out.push(VfsFile { pkg_kind, path, batch, text })
+    }
+    Result.Ok(out)
+}
+
+fn make_request() -> blood.query.QueryRequest {
+    let fence = blood.store_v2.Store.new(7, "browser").fence()
+    let d = blood_core.DomainDigest {
+        space: blood_core.CacheSpace { toolchain: fence.exact, format: blood_core.CACHE_FORMAT }
+        policy: fence.scope
+    }
+    blood.query.QueryRequest {
+        cache_dir: "/cache"
+        mode: .Cold
+        copy_answers: true
+        workers: 1
+        index: .Selection
+        checkout: .Some(blood_core.digest("browser.checkout", [1u8]))
+        domains: blood.query.StageDomains { expand: d, contract: d, check: d, access: d, emit: d, bake: d, instance: d, link: d, tests: d }
+        ban: blood.query.BanFence { space: d.space, state: .Clean, epoch: 1 }
+        scope: .Workspace([])
+    }
+}
+
+priv const DEFAULT_BROWSER_VM_MAX_BYTES: u64 = 16_777_216u64
+priv const DEFAULT_BROWSER_VM_MAX_ALLOCS: u64 = 1_000_000u64
+
+fn compile_and_eval_in_mem(vfs_files: Vec<VfsFile>, source: str, entry_name: str, max_steps: u64, max_bytes_in: u64, max_allocs_in: u64) -> str needs { std.sys.Fs, std.sys.Process } {
+    let cuts = blood.store_v2.Cuts {}
+    try {
+        std.sys.Fs.make_dir_all("/cache")?
+        blood.store_v2.initialize("/store", blood.query.IMAGE_WRITER, blood.query.IMAGE_BRANCH, mut cuts)?
+    } catch {
+        _ => return "{\"ok\":false,\"stage\":\"store_init\",\"code\":\"store_init\",\"message\":\"in-memory K2 store init failed\"}"
+    }
+    let owner = try { blood.store_v2.recover_tip("/store")? } catch {
+        _ => return "{\"ok\":false,\"stage\":\"store_recover\",\"code\":\"store_recover\",\"message\":\"in-memory K2 store recover failed\"}"
+    }
+
+    let has_std = false
+    let has_verify = false
+    let has_custom = false
+    let vfs_count: u64 = vfs_files.len()
+    for f in vfs_files {
+        if f.pkg_kind == 0u8 { has_std = true }
+        else if f.pkg_kind == 1u8 { has_verify = true }
+        else if f.pkg_kind == 2u8 { has_custom = true }
+    }
+
+    let pkgs: Vec<blood.PkgMeta> = []
+    let names = Map.new<blood.PackageId, str>()
+    let app_deps: Vec<str> = []
+
+    if has_std {
+        let std_meta = blood.PkgMeta {
+            id: blood.PackageId.of_root("std")
+            trust: .Std
+            allow_ffi: true
+            is_root: false
+            is_external: false
+            caps: 0u32
+            test_caps: 0u32
+            root: "std"
+            entry: ""
+            name: "std"
+            deps: []
+        }
+        names.insert(std_meta.id, "std")
+        pkgs.push(std_meta)
+    }
+
+    if has_verify {
+        let verify_meta = blood.PkgMeta {
+            id: blood.PackageId.of_root("pkg/verify")
+            trust: .User
+            allow_ffi: false
+            is_root: false
+            is_external: true
+            caps: 0u32
+            test_caps: 0u32
+            root: "pkg/verify"
+            entry: ""
+            name: "verify"
+            deps: []
+        }
+        names.insert(verify_meta.id, "verify")
+        pkgs.push(verify_meta)
+        app_deps.push("verify")
+    }
+
+    if has_custom {
+        let custom_meta = blood.PkgMeta {
+            id: blood.PackageId.of_root("lib")
+            trust: .User
+            allow_ffi: false
+            is_root: false
+            is_external: false
+            caps: 0u32
+            test_caps: 0u32
+            root: "lib"
+            entry: ""
+            name: "lib"
+            deps: []
+        }
+        names.insert(custom_meta.id, "lib")
+        pkgs.push(custom_meta)
+        app_deps.push("lib")
+    }
+
+    let app_meta = blood.PkgMeta {
+        id: blood.PackageId.of_root("src")
+        trust: .User
+        allow_ffi: false
+        is_root: true
+        is_external: false
+        caps: 0u32
+        test_caps: 0u32
+        root: "src"
+        entry: ""
+        name: "app"
+        deps: app_deps
+    }
+    names.insert(app_meta.id, "app")
+    pkgs.push(app_meta)
+
+    let ops: Vec<blood.ingest.DeltaOp> = Vec.with_capacity<blood.ingest.DeltaOp>(vfs_count + 1u64)
+    for f in vfs_files {
+        ops.push(.Upsert { unit: blood.ingest.SourceUnit { path: f.path.clone(), batch: f.batch.clone(), text: f.text.clone() } })
+    }
+    ops.push(.Upsert { unit: blood.ingest.SourceUnit { path: "src/app.blood", batch: "app", text: source.clone() } })
+
+    let delta = blood.ingest.IngestDelta { pkgs: pkgs.clone(), ops }
+    let registry: Vec<blood.drive.V2Decl> = []
+    let sites = blood.drive.ImportSites {}
+    let edits = try {
+        blood.drive.import_query_edits(mut owner, blood.drive.QueryStd {}, delta, .WhenClean, [], 1, names.clone(), mut registry, mut sites)?
+    } catch {
+        blood.drive.ImportFault.Rejected(fs) => {
+            let diags: Vec<blood.Diag> = []
+            for lf in fs {
+                for d in lf.diags { diags.push(d.clone()) }
+            }
+            let first_path = if fs.len() > 0u64 { fs[0].path.clone() } else { "src/app.blood" }
+            let human = blood.drive_core.render_why_human(blood.drive.Why.Rejected { diags: diags.clone() })
+            return format_diags_json("syntax_or_import", first_path, source, diags, human)
+        }
+        blood.drive.ImportFault.Duplicate(dup) => {
+            let dname = blood.ingest.vis_label(blood.declared_join(dup.ns.clone(), dup.label.clone()))
+            return "{\"ok\":false,\"stage\":\"syntax_or_import\",\"code\":\"duplicate\",\"message\":\"duplicate definition: ${json_escape(dname)}\"}"
+        }
+        blood.drive.ImportFault.Query(_) => {
+            return "{\"ok\":false,\"stage\":\"syntax_or_import\",\"code\":\"query_fault\",\"message\":\"k2 import query fault\"}"
+        }
+        blood.drive.ImportFault.Malformed(m) => {
+            return "{\"ok\":false,\"stage\":\"syntax_or_import\",\"code\":\"malformed\",\"message\":\"${json_escape(m)}\"}"
+        }
+    }
+    let _ = try { blood.query.ingest_k2(mut owner, move edits)? } catch {
+        _ => return "{\"ok\":false,\"stage\":\"ingest\",\"code\":\"ingest_failed\",\"message\":\"k2 ingest failed\"}"
+    }
+    let catalog = try { owner.admit_catalog()? } catch {
+        _ => return "{\"ok\":false,\"stage\":\"catalog\",\"code\":\"catalog_failed\",\"message\":\"k2 admit_catalog failed\"}"
+    }
+    let by_name = Map.new<str, blood_core.DefId>()
+    let by_id = Map.new<blood_core.DefId, str>()
+    for entry in catalog {
+        let raw = blood.declared_join(entry.name.ns.clone(), entry.name.label.clone())
+        let full = blood.ingest.vis_label(raw)
+        by_name.insert(full.clone(), entry.id)
+        by_id.insert(entry.id, full)
+    }
+    let .Some(entry_id) = by_name.get_cloned(entry_name) else {
+        return "{\"ok\":false,\"stage\":\"resolve_entry\",\"code\":\"entry_not_found\",\"message\":\"entry function not found: ${json_escape(entry_name)}\"}"
+    }
+
+    let prod = blood.query.member_product(entry_id, .Link)
+    let target0 = blood.query.CloseTarget { triple: "wasm32-unknown-unknown" }
+    let target = blood.drive.qv2_runtime(mut owner, registry, target0)
+    let req = make_request()
+    req.scope = .Roots([prod])
+    req.parameters.insert(blood.query.close_target_key(), blood_core.packed(target))
+    for meta in pkgs {
+        if names.get_cloned(meta.id) is .Some(pname) {
+            req.parameters.insert(blood.query.pkg_meta_key(pname), blood_core.packed(meta))
+        }
+    }
+
+    let cs = try { blood.query.QuerySession.check(move owner, req)? } catch {
+        _ => return "{\"ok\":false,\"stage\":\"check\",\"code\":\"check_session_failed\",\"message\":\"QuerySession.check failed\"}"
+    }
+    defer cs.close()
+
+    if !cs.is_clean() {
+        for issue in blood.query.reported_issues(cs.result.issues.view_of()) {
+            if (try blood_core.unpacked<blood.drive_core.Fault>(issue.fault.view_of())).ok() is .Some(flt) {
+                let item = match issue.member_id() {
+                    .Some(mid) => by_id.get_cloned(mid) ?? blood.ingest.vis_label(flt.item)
+                    .None => blood.ingest.vis_label(flt.item)
+                }
+                let human = blood.drive_core.render_why_human(flt.why.clone())
+                match flt.why {
+                    blood.drive.Why.Rejected { diags } => {
+                        return format_diags_json("check", item, source, diags, human)
+                    }
+                    _ => {
+                        return "{\"ok\":false,\"stage\":\"check\",\"item\":\"${json_escape(item)}\",\"code\":\"check_fault\",\"message\":\"${json_escape(human)}\"}"
+                    }
+                }
+            }
+        }
+        return "{\"ok\":false,\"stage\":\"check\",\"code\":\"check_refused\",\"message\":\"type/ownership check failed\"}"
+    }
+
+    let closed = try { cs.closed(prod)? } catch {
+        _ => return "{\"ok\":false,\"stage\":\"close\",\"code\":\"close_failed\",\"message\":\"QuerySession.closed failed\"}"
+    }
+    let unit_count = closed.units.len()
+    let units: Vec<blood.link.LinkUnit> = [cu.unit.clone() for cu in closed.units]
+    let consts: Vec<blood.Baked> = [c.baked.clone() for c in closed.consts]
+    let rt: Vec<blood.link.RtBinding> = [
+        blood.link.RtBinding { name: r.name.clone(), id: closed.units[r.unit_index].content }
+        for r in closed.runtime
+    ]
+    let entry_hash = match closed.entry {
+        blood.query.BundleEntry.Main { entry_unit, .. } => closed.units[entry_unit].unit.id
+        _ => return "{\"ok\":false,\"stage\":\"link\",\"code\":\"entry_not_main\",\"message\":\"entry is not a main function\"}"
+    }
+    let linked = try {
+        blood.link.link_bir_named(
+            units, closed.sigs, consts, [], rt, closed.target,
+            compiler.EntryAbi.Report, Option.Some(entry_hash),
+            blood.link.LinearPolicy.AllowWithProof, blood.link.UnitFaults.Refuse,
+        )?
+    } catch {
+        compiler.BodyGap { reason } => {
+            return "{\"ok\":false,\"stage\":\"link\",\"code\":\"body_gap\",\"message\":\"${json_escape(reason)}\"}"
+        }
+        blood.link.RtMissing { .. } => {
+            return "{\"ok\":false,\"stage\":\"link\",\"code\":\"rt_missing\",\"message\":\"missing runtime helper\"}"
+        }
+        _ => {
+            return "{\"ok\":false,\"stage\":\"link\",\"code\":\"link_failed\",\"message\":\"BIR link refused\"}"
+        }
+    }
+
+    let eff_max_bytes: u64 = if max_bytes_in == 0u64 {
+        DEFAULT_BROWSER_VM_MAX_BYTES
+    } else if max_bytes_in > blood.eval.VM_MAX_BYTES {
+        blood.eval.VM_MAX_BYTES
+    } else {
+        max_bytes_in
+    }
+    let eff_max_allocs: u64 = if max_allocs_in == 0u64 {
+        DEFAULT_BROWSER_VM_MAX_ALLOCS
+    } else {
+        max_allocs_in
+    }
+
+    let m = linked.wire.module
+    let fn_count = m.functions.len()
+    let heap = blood.eval.heap_new()
+    let ans = try {
+        blood.eval.eval_run(
+            m, m.entry, [], mut heap,
+            blood.eval.EvalRun {
+                budget: blood.eval.Budget { max_steps, max_allocs: eff_max_allocs, max_bytes: eff_max_bytes }
+                target_os: Option.Some(compiler.target_os_tag(.Wasm32Unknown))
+                ptr_width: compiler.PtrWidth.B32
+            }
+        )?
+    } catch {
+        blood.eval.Trap { kind, steps, detail, .. } => {
+            let tname = compiler.trap_name(kind)
+            return "{\"ok\":false,\"stage\":\"eval_trap\",\"code\":\"${json_escape(tname)}\",\"steps\":${steps},\"max_steps\":${max_steps},\"max_bytes\":${eff_max_bytes},\"message\":\"${json_escape(detail)}\"}"
+        }
+        blood.eval.Gap { what } => {
+            return "{\"ok\":false,\"stage\":\"eval_gap\",\"code\":\"vm_gap\",\"max_steps\":${max_steps},\"max_bytes\":${eff_max_bytes},\"message\":\"${json_escape(what)}\"}"
+        }
+    }
+
+    let mode_tag = if has_verify { "std_and_verify" } else if has_std && has_custom { "std_and_custom" } else if has_std { "std_only" } else if has_custom { "custom_only" } else { "standalone" }
+
+    match ans.value {
+        blood.eval.Val.Bits { bits } => {
+            "{\"ok\":true,\"stage\":\"eval\",\"compiler_version\":\"0.0.24\",\"mode\":\"${mode_tag}\",\"vfs_files\":${vfs_count},\"entry\":\"${json_escape(entry_name)}\",\"value_kind\":\"u64\",\"value\":\"${bits}\",\"steps\":${ans.steps},\"max_bytes\":${eff_max_bytes},\"units\":${unit_count},\"bir_functions\":${fn_count}}"
+        }
+        blood.eval.Val.Bool { b } => {
+            let btxt = if b { "true" } else { "false" }
+            "{\"ok\":true,\"stage\":\"eval\",\"compiler_version\":\"0.0.24\",\"mode\":\"${mode_tag}\",\"vfs_files\":${vfs_count},\"entry\":\"${json_escape(entry_name)}\",\"value_kind\":\"bool\",\"value\":${btxt},\"steps\":${ans.steps},\"max_bytes\":${eff_max_bytes},\"units\":${unit_count},\"bir_functions\":${fn_count}}"
+        }
+        blood.eval.Val.Str { s, .. } => {
+            "{\"ok\":true,\"stage\":\"eval\",\"compiler_version\":\"0.0.24\",\"mode\":\"${mode_tag}\",\"vfs_files\":${vfs_count},\"entry\":\"${json_escape(entry_name)}\",\"value_kind\":\"str\",\"value\":\"${json_escape(s)}\",\"steps\":${ans.steps},\"max_bytes\":${eff_max_bytes},\"units\":${unit_count},\"bir_functions\":${fn_count}}"
+        }
+        blood.eval.Val.Unit => {
+            "{\"ok\":true,\"stage\":\"eval\",\"compiler_version\":\"0.0.24\",\"mode\":\"${mode_tag}\",\"vfs_files\":${vfs_count},\"entry\":\"${json_escape(entry_name)}\",\"value_kind\":\"unit\",\"value\":null,\"steps\":${ans.steps},\"max_bytes\":${eff_max_bytes},\"units\":${unit_count},\"bir_functions\":${fn_count}}"
+        }
+        _ => {
+            "{\"ok\":true,\"stage\":\"eval\",\"compiler_version\":\"0.0.24\",\"mode\":\"${mode_tag}\",\"vfs_files\":${vfs_count},\"entry\":\"${json_escape(entry_name)}\",\"value_kind\":\"other\",\"value\":null,\"steps\":${ans.steps},\"max_bytes\":${eff_max_bytes},\"units\":${unit_count},\"bir_functions\":${fn_count}}"
+        }
+    }
+}
+
+fn compile_and_eval_str(vfs_files: Vec<VfsFile>, source: str, entry_name: str, max_steps: u64, max_bytes: u64, max_allocs: u64) -> str {
+    provide { std.sim.SimDisk } {
+        provide { std.sys.SimFs, std.sys.Process.Test } {
+            compile_and_eval_in_mem(vfs_files, source, entry_name, max_steps, max_bytes, max_allocs)
+        }
+    }
+}
+
+@export("blood_browser_root")
+pub fn root() -> u8 {
+    let res = compile_and_eval_str([], "namespace demo\npub fn main() -> u64 { 42u64 }\n", "demo.main", 100000u64, 0u64, 0u64)
+    if res.len() > 0u64 { 0u8 } else { 1u8 }
+}
+
+@export("blood_browser_version")
+pub fn version(mut out: [u8]) -> u32 {
+    write_text(mut out, "{\"abi\":\"an-r02-compiler-v1\",\"blood\":\"0.0.24\",\"commit\":\"41b020de0f8213cccfbd1d538d937ca0eb4b9c1a\",\"verify\":\"0.1.0\",\"vfs_format\":\"AL9VFS1\",\"close_stub_required\":false,\"stack_bytes\":1048576,\"default_vm_max_bytes\":16777216,\"hard_vm_max_bytes\":67108864}")
+}
+
+@export("blood_browser_compile_eval")
+pub fn compile_eval(mut out: [u8], src_bytes: [u8], entry_bytes: [u8], max_steps: u64) -> u32 {
+    let src = try { std.text.from_utf8_slice(src_bytes)? } catch {
+        std.Malformed { .. } => {
+            return write_text(mut out, "{\"ok\":false,\"stage\":\"utf8\",\"code\":\"invalid_utf8\",\"message\":\"source is not valid UTF-8\"}")
+        }
+    }
+    let entry = try { std.text.from_utf8_slice(entry_bytes)? } catch {
+        std.Malformed { .. } => {
+            return write_text(mut out, "{\"ok\":false,\"stage\":\"utf8\",\"code\":\"invalid_utf8\",\"message\":\"entry name is not valid UTF-8\"}")
+        }
+    }
+    let result = compile_and_eval_str([], src, entry, max_steps, 0u64, 0u64)
+    write_text(mut out, result)
+}
+
+@export("blood_browser_compile_eval_vfs")
+pub fn compile_eval_vfs(mut out: [u8], vfs_bytes: [u8], src_bytes: [u8], entry_bytes: [u8], max_steps: u64) -> u32 {
+    compile_eval_vfs_budget(mut out, vfs_bytes, src_bytes, entry_bytes, max_steps, 0u64, 0u64)
+}
+
+@export("blood_browser_compile_eval_vfs_budget")
+pub fn compile_eval_vfs_budget(mut out: [u8], vfs_bytes: [u8], src_bytes: [u8], entry_bytes: [u8], max_steps: u64, max_bytes: u64, max_allocs: u64) -> u32 {
+    let vfs_files = match parse_vfs_pack(vfs_bytes) {
+        Result.Ok(v) => v
+        Result.Err(msg) => {
+            return write_text(mut out, "{\"ok\":false,\"stage\":\"vfs_pack\",\"code\":\"invalid_vfs_pack\",\"message\":\"${json_escape(msg)}\"}")
+        }
+    }
+    let src = try { std.text.from_utf8_slice(src_bytes)? } catch {
+        std.Malformed { .. } => {
+            return write_text(mut out, "{\"ok\":false,\"stage\":\"utf8\",\"code\":\"invalid_utf8\",\"message\":\"source is not valid UTF-8\"}")
+        }
+    }
+    let entry = try { std.text.from_utf8_slice(entry_bytes)? } catch {
+        std.Malformed { .. } => {
+            return write_text(mut out, "{\"ok\":false,\"stage\":\"utf8\",\"code\":\"invalid_utf8\",\"message\":\"entry name is not valid UTF-8\"}")
+        }
+    }
+    let result = compile_and_eval_str(vfs_files, src, entry, max_steps, max_bytes, max_allocs)
+    write_text(mut out, result)
+}

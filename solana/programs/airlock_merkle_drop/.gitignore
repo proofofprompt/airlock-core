@@ -1,0 +1,5 @@
+# Rust / Anchor build intermediates (reproducible from Cargo.toml + Cargo.lock)
+target/
+.anchor/
+node_modules/
+test-ledger/

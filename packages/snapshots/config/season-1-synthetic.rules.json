@@ -1,0 +1,46 @@
+{
+  "schema": "al9.season-rules.v1",
+  "rulesVersion": "1.0.0-synthetic",
+  "seasonId": 1,
+  "epochId": "1",
+  "productionSeasonLive": false,
+  "syntheticTestTokenOnly": true,
+  "economicCommitment": "NONE — Synthetic Devnet engineering test token only (NOT $AIRLOCK). Zero monetary value or production entitlement.",
+  "officialThread": "synthetic://airlock-nine/season-1-rehearsal-fixture",
+  "utcWindow": {
+    "startUtc": "2026-12-20T00:00:00Z",
+    "endUtc": "2026-12-27T23:59:59Z"
+  },
+  "finalizedCutoffSlot": "430000000",
+  "acceptedEvidenceCategories": [
+    "briefing",
+    "vent_the_cabin",
+    "remix",
+    "crew_report",
+    "clipboard",
+    "model_counterexample",
+    "badge_attestation"
+  ],
+  "duplicatePolicy": {
+    "mode": "aggregate_distinct_accepted_submissions_per_address",
+    "rejectDuplicateSubmissionIds": true,
+    "rejectAmbiguousReviewDispositions": true,
+    "rejectZeroOrNegativeAmounts": true
+  },
+  "allocationPolicy": {
+    "tokenLabel": "AL9-SYNTH-TEST-S1 (NOT $AIRLOCK)",
+    "decimals": 6,
+    "unit": "base_units",
+    "maxPerAddressBaseUnits": "100000000",
+    "fundedVaultCapBaseUnits": "7500000",
+    "holderThreshold": null,
+    "drawMethod": "deterministic_reviewed_synthetic_fixture"
+  },
+  "solanaTarget": {
+    "cluster": "devnet",
+    "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+    "programId": "3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9n6uxW",
+    "mint": "HX2GWvzQryx89kw1hNxjbqxReTtbgEBgxKKx82EEqEGR",
+    "expirySlotOffsetFromPublish": "500000"
+  }
+}

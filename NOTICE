@@ -1,0 +1,58 @@
+Airlock Nine — airlock-core
+Copyright 2026 Airlock Nine Contributors (https://github.com/proofofprompt)
+
+This product includes software developed for the Airlock Nine project
+(airlock-core).
+
+--------------------------------------------------------------------------------
+License Scope Summary
+--------------------------------------------------------------------------------
+- Source code, build scripts, JSON schemas, test harnesses, WebAssembly
+  adapters, and Solana Anchor programs in this repository are licensed under
+  the Apache License, Version 2.0 (see `LICENSE`).
+- Public technical documentation, specifications, and explanatory prose
+  (e.g., Markdown documentation in `docs/`) are licensed under the Creative
+  Commons Attribution 4.0 International Public License (CC-BY-4.0; see
+  `LICENSE-DOCS`), except for code snippets embedded within documentation,
+  which are licensed under Apache-2.0.
+- Names, logos, mascots, visual brand identity, and the proprietary Airlock
+  Nine Verification Studio interface are governed by `TRADEMARK.md` and are
+  not licensed under Apache-2.0 or CC-BY-4.0.
+
+--------------------------------------------------------------------------------
+Upstream & Third-Party Software Attribution
+--------------------------------------------------------------------------------
+This distribution incorporates, compiles against, or depends upon third-party
+open-source components whose complete copyright notices and license texts are
+reproduced in `THIRD-PARTY-NOTICES.txt`:
+
+1. Blood Programming Language, Compiler, Standard Library (`std`), and
+   `pkg/verify` 0.1.0 (pinned release v0.0.24, commit
+   41b020de0f8213cccfbd1d538d937ca0eb4b9c1a)
+   - Upstream: https://github.com/anomalyco/blood
+   - Copyright (c) 2026 Anomaly
+   - License: MIT License (plus embedded permissive third-party notices for
+     Unicode Character Database, Zstandard, libdeflate, musl, FDLIBM, Zmij,
+     Dragonbox, jsdiff, and OpenCode; see `THIRD-PARTY-NOTICES.txt` §§ 1-2).
+
+2. wasi-sdk 35.0 (`wasi-sdk-35.0+m`, LLVM/Clang 23.1.6, LLD 23.1.6,
+   compiler-rt, wasi-libc)
+   - Upstream: https://github.com/WebAssembly/wasi-sdk
+   - License: Apache License, Version 2.0 with LLVM Exceptions (plus MIT /
+     BSD-2-Clause / BSD-3-Clause components in wasi-libc; see
+     `THIRD-PARTY-NOTICES.txt` § 3).
+
+3. Anchor Framework & Solana Rust Crates (`anchor-lang` 0.32.1,
+   `anchor-spl` 0.32.1, `solana-sha256-hasher` 2.3.0, and transitive crates
+   in `solana/programs/*/Cargo.lock`)
+   - Upstream: https://github.com/coral-xyz/anchor and
+     https://github.com/anza-xyz/agave / https://github.com/solana-program
+   - License: Apache-2.0 (and MIT / Apache-2.0 dual-licensed Rust ecosystem
+     crates; see `THIRD-PARTY-NOTICES.txt` § 4).
+
+4. Optional Node.js Solana Client Dependencies (`@coral-xyz/anchor` 0.32.1,
+   `@solana/web3.js` 1.98.2, `@solana/spl-token` 0.4.13, and lockfile
+   dependencies in `solana/clients/*/package-lock.json`)
+   - Not vendored into this repository; installed only via npm for optional
+     Node.js CLI/test scripts. See `THIRD-PARTY-NOTICES.txt` § 5 and
+     `SBOM.spdx.json` for full provenance and license details.

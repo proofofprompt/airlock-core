@@ -1,0 +1,10 @@
+Package {
+    name: "m3_core"
+    src: "."
+    deps: [
+        Dep { name: "verify", source: .Blood, caps: [] }
+        Dep { name: "common", caps: [] }
+    ]
+    caps: []
+    test_caps: []
+}

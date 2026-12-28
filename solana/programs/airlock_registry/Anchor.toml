@@ -1,0 +1,16 @@
+[toolchain]
+anchor_version = "0.32.1"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+airlock_registry = "A3gi4iwmFgcayKtDJvDG1irmfVbfc43kFghxy5hWdetT"
+
+[programs.devnet]
+airlock_registry = "A3gi4iwmFgcayKtDJvDG1irmfVbfc43kFghxy5hWdetT"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"

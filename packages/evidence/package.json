@@ -1,0 +1,33 @@
+{
+  "name": "@al9/evidence",
+  "version": "1.0.0",
+  "description": "Airlock Core shared zero-dependency deterministic evidence, RFC 8785 JCS canonicalization, strict validation, and independent replay/re-verification library (Mode A + Mode B).",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/proofofprompt/airlock-core.git",
+    "directory": "packages/evidence"
+  },
+  "homepage": "https://github.com/proofofprompt/airlock-core/tree/main/packages/evidence",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.js",
+    "./strict-json": "./src/strict-json.js",
+    "./jcs": "./src/jcs.js",
+    "./validator": "./src/validator.js",
+    "./bundle": "./src/bundle.js",
+    "./adapters": "./src/adapters.js",
+    "./summary": "./src/summary.js",
+    "./replay": "./src/replay.js",
+    "./schemas/al9.evidence-bundle.v1.schema.json": "./schemas/al9.evidence-bundle.v1.schema.json"
+  },
+  "scripts": {
+    "test": "node test/run-tests.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

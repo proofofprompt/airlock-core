@@ -1,0 +1,148 @@
+{
+  "schema": "al9.solana-registry-manifest.v1",
+  "cluster": "devnet",
+  "rpcUrl": "https://api.devnet.solana.com",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "commitment": "finalized",
+  "verifiedAtSlot": 537801873,
+  "clusterVersion": {
+    "feature-set": 1114245175,
+    "solana-core": "4.5.0"
+  },
+  "generatedUtc": "2026-12-27T21:28:08Z",
+  "audited": false,
+  "mainnetAuthorized": false,
+  "scopeDisclaimer": "EXPERIMENTAL, UNAUDITED, DEVNET-ORIENTED reference deployment. UNSUITABLE FOR PRODUCTION FUNDS WITHOUT FORMAL EXTERNAL AUDIT. On-chain ModelSpec and CounterexampleProof accounts commit to canonical off-chain digests only. Even status=1 (REPLAY_ATTESTED) certifies deterministic replay of the abstract finite-state Blood model ONLY — verifying a finite-state Blood model does NOT prove deployed Solana bytecode safety. Program has NOT undergone an external security audit and is NOT authorized for mainnet.",
+  "program": {
+    "programId": "A3gi4iwmFgcayKtDJvDG1irmfVbfc43kFghxy5hWdetT",
+    "programDataAddress": "EQ9Ni9ZCNLpDeDPxv8CGueccPLgZzTCggbyb4mJEQCWv",
+    "upgradeAuthority": "HwyYjs41mHtZFJZw7vpAQUDY7acy3oApgxtHBdFGJ9jp",
+    "deployedSlot": 537801599,
+    "dataLen": 314608,
+    "deploySignature": "GkZRyitwzJ4HaFdKXj6oYZHxkT2FhMEGTVQnDq18YadALyCHC9AzYbzcA1P6kpkEDCkpBPkTBLtAFyxtLWdFe9m",
+    "binarySha256": "8d5de90ce228b6417650c6e3f826609e25e34dd8205ae70e88568adabdc0adad",
+    "binaryBytes": 314608,
+    "idlSha256": "94fe26972be073203eb73139a103c38af314415fdad63a571c41a311e03ed869",
+    "anchorVersion": "0.32.1",
+    "solanaCliVersion": "4.4.2",
+    "rustcVersion": "1.86.0"
+  },
+  "authorities": {
+    "authority": "HwyYjs41mHtZFJZw7vpAQUDY7acy3oApgxtHBdFGJ9jp",
+    "badgeIssuer": "5CxzhoPvo6whBQYjDrdyY3qqCZ2Y6ptbXjcit5jWfCvS",
+    "verifierAuthority": "Aw2bQmsNyF9QdG5DE2EGPorbUMTeXbXmDtbwdWMsmLGw",
+    "finder": "9SywTZPF8gFfw7snkjt23rE1stawkKJdNKgd36SxEpWw",
+    "syntheticBadgeRecipient": "J5kyShEKfQ9NqCMd8FyS7MGCi5D5awuCvcy6aJqBqVFq"
+  },
+  "pdas": {
+    "registryConfig": {
+      "address": "EESmaLViBhcT5kmR6L4gLTFKhWU57KSXkxT9VubugEny",
+      "bump": 253
+    },
+    "modelSpec": {
+      "address": "CAsqwCZseLLFQ4WZCEfdXY6pCuGjsUqK5Vz8WrHUk9mw",
+      "bump": 255,
+      "author": "HwyYjs41mHtZFJZw7vpAQUDY7acy3oApgxtHBdFGJ9jp",
+      "specHash": "e2eb1aee2760b10f986f995e700d0babef0cea941ff413b6c750217ea8cd9294",
+      "metadataUri": "al9://an-03/m0-unguarded.browser-blood.v1",
+      "invariantCount": 1
+    },
+    "primaryCounterexampleProof": {
+      "address": "GD2t35rqqj51RPzStJHHYNFuPVchxmtyf7nH9t6XT9k1",
+      "bump": 254,
+      "modelSpec": "CAsqwCZseLLFQ4WZCEfdXY6pCuGjsUqK5Vz8WrHUk9mw",
+      "finder": "9SywTZPF8gFfw7snkjt23rE1stawkKJdNKgd36SxEpWw",
+      "traceHash": "99cbd8211542b196a6eea8ff03b8cf72b4d125f638887ecfff2da195e8811a2b",
+      "steps": 2,
+      "status": 1,
+      "statusLabel": "REPLAY_ATTESTED",
+      "attestedBy": "Aw2bQmsNyF9QdG5DE2EGPorbUMTeXbXmDtbwdWMsmLGw",
+      "attestedAtSlot": "537801829",
+      "replayDigest": "682fbf5c3b76ef18f982fe0a625b520516ee30b75bf25fa5f673e635a9eb3b85"
+    },
+    "altCounterexampleProof": {
+      "address": "APTDS5EkpFPi5hmNba8ozS4JSSZFdDw1FvZg9XR71hT4",
+      "bump": 254,
+      "modelSpec": "CAsqwCZseLLFQ4WZCEfdXY6pCuGjsUqK5Vz8WrHUk9mw",
+      "finder": "9SywTZPF8gFfw7snkjt23rE1stawkKJdNKgd36SxEpWw",
+      "traceHash": "2a7d3d91ea8437e2434e4af34030ebc348766ce24d445cbe9c41b25c03d6c794",
+      "steps": 2,
+      "status": 0,
+      "statusLabel": "SUBMITTED"
+    },
+    "badgeRecord": {
+      "address": "3TfL5gn7DQw5gHqvaeqD1CEZvFgypRbNZCY76mzX5rVj",
+      "bump": 253,
+      "seasonId": "1",
+      "recipient": "J5kyShEKfQ9NqCMd8FyS7MGCi5D5awuCvcy6aJqBqVFq",
+      "badgeCode": 1,
+      "evidenceDigest": "99cbd8211542b196a6eea8ff03b8cf72b4d125f638887ecfff2da195e8811a2b",
+      "issuer": "5CxzhoPvo6whBQYjDrdyY3qqCZ2Y6ptbXjcit5jWfCvS",
+      "issuedAtSlot": "537801837",
+      "syntheticFixture": true
+    }
+  },
+  "transactions": {
+    "deployProgram": {
+      "signature": "GkZRyitwzJ4HaFdKXj6oYZHxkT2FhMEGTVQnDq18YadALyCHC9AzYbzcA1P6kpkEDCkpBPkTBLtAFyxtLWdFe9m",
+      "slot": 537801599,
+      "commitment": "finalized"
+    },
+    "initConfig": {
+      "signature": "4pgUbCY2me35TDHo34BBnBfF67fcDX5ypivV3MwDwqSM34F1P4ghZYJgQLENbWr6izvhonEdMucfApdUtRFyTbww",
+      "finalizedSlot": 537801796,
+      "commitment": "finalized"
+    },
+    "registerModelSpec": {
+      "signature": "3P3oRT7XzyLVKWmn2WsqTcfsktGqpB7P3uQKBuey5co6mew2pt7giQvq1jgaUiajYv6PhUZ3amWjLFPbPyvupePe",
+      "finalizedSlot": 537801805,
+      "commitment": "finalized"
+    },
+    "submitPrimaryCounterexample": {
+      "signature": "54QHxq3wzyK1EVgncgJr27PGhz5tYzumPo9QeW8jEjiUVie7YGoC2Vi8rsBrw2bu7RGYgjsvPGsFFVDW3huFokLS",
+      "finalizedSlot": 537801813,
+      "commitment": "finalized"
+    },
+    "submitAltCounterexample": {
+      "signature": "5rDp3cJPZKnDMdC3LSW2ke9AUnoZQdRPnNDsvLg8i1RVC6CHTr3GsTaWx7qA9Q2x7AYEHoch4ig75rkuYfx7iH86",
+      "finalizedSlot": 537801821,
+      "commitment": "finalized"
+    },
+    "attestCounterexampleReplay": {
+      "signature": "4gWhjj7WySmtNw6JGYU4qNPmnqBaE3AUefH3MyJ143GBuVmGBuMrxxJ5SeppHLCfbqo4Bp6Rg9oBXxLL4G4kZEV6",
+      "finalizedSlot": 537801829,
+      "commitment": "finalized"
+    },
+    "issueQuestBadge": {
+      "signature": "3kmZfG1GmXeVXh59GZvDYFMi4zG8nXxii7wtWvcyG6ms9AdWTeUxovGhhWH5rhM3U54g5WjX4N1XP51DSZN1xtt",
+      "finalizedSlot": 537801837,
+      "commitment": "finalized"
+    }
+  },
+  "readonlyFinalizedVerification": {
+    "walletFreeReadOnlyClient": true,
+    "zeroExternalDependencies": true,
+    "verifiedSlot": 537801873,
+    "pdaChecks": {
+      "configPdaValid": true,
+      "modelPdaValid": true,
+      "proofPdaValid": true,
+      "proofReferencesModel": true,
+      "proofAttesterMatchesConfig": true,
+      "altProofPdaValid": true,
+      "altProofReferencesModel": true,
+      "altProofDistinctFromPrimary": true,
+      "badgePdaValid": true,
+      "badgeIssuerMatchesConfig": true
+    },
+    "verdict": {
+      "allPdaChecksPass": true,
+      "authenticMatchConfirmed": true,
+      "tamperedMismatchDetected": true,
+      "overallPass": true
+    },
+    "tamperedMismatchReasons": [
+      "trace_hash_mismatch"
+    ]
+  }
+}

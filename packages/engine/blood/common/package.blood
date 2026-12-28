@@ -1,0 +1,9 @@
+Package {
+    name: "common"
+    src: "."
+    deps: [
+        Dep { name: "verify", source: .Blood, caps: [] }
+    ]
+    caps: []
+    test_caps: []
+}

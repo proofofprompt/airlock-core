@@ -1,0 +1,203 @@
+// @model-id: escrow-safe
+// @title: Escrow Release · Guarded (PASS)
+// @variant: guarded
+// @domain: remaining ∈ {0..2}, released ∈ {0..2}, refunded ∈ {0..2}, released_flag ∈ {false, true}, refunded_flag ∈ {false, true}
+// @assumption: Single funded escrow initialized with 2 units; guarded mode enforces mutually exclusive release vs refund paths.
+// @exclusion: SPL token CPIs, Solana account loading, and external settlement oracles are excluded.
+// @invariant: exclusive_settlement :: !(released_flag && refunded_flag)
+// @invariant: unit_conservation :: remaining + released + refunded == 2
+// @actions: release_one, refund_remaining
+namespace escrow_model;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct EscrowState {
+    pub remaining: u8,
+    pub released: u8,
+    pub refunded: u8,
+    pub released_flag: bool,
+    pub refunded_flag: bool,
+}
+
+@derive(Eq, Copy, Show)
+pub enum EscrowAction {
+    ReleaseOne,
+    RefundRemaining,
+}
+
+@derive(Copy)
+pub struct EscrowModel {
+    pub allow_mixed: bool,
+    pub total_units: u8,
+}
+
+fn action_label(a: EscrowAction) -> str {
+    match a {
+        .ReleaseOne => "release_one",
+        .RefundRemaining => "refund_remaining",
+    }
+}
+
+fn step_escrow(m: EscrowModel, s: EscrowState, a: EscrowAction) -> Option<EscrowState> {
+    if s.remaining == 0u8 { return Option.None }
+    match a {
+        .ReleaseOne => {
+            if !m.allow_mixed && s.refunded_flag { return Option.None }
+            Option.Some(EscrowState {
+                remaining: s.remaining - 1u8,
+                released: s.released + 1u8,
+                refunded: s.refunded,
+                released_flag: true,
+                refunded_flag: s.refunded_flag,
+            })
+        }
+        .RefundRemaining => {
+            if !m.allow_mixed && s.released_flag { return Option.None }
+            Option.Some(EscrowState {
+                remaining: 0u8,
+                released: s.released,
+                refunded: s.refunded + s.remaining,
+                released_flag: s.released_flag,
+                refunded_flag: true,
+            })
+        }
+    }
+}
+
+impl verify.Named<EscrowAction> for EscrowModel {
+    fn action_name(_m: EscrowModel, a: EscrowAction) -> str { action_label(a) }
+}
+
+impl verify.Model<EscrowState, EscrowAction> for EscrowModel {
+    fn init(m: EscrowModel, mut out: Vec<EscrowState>) {
+        out.push(EscrowState {
+            remaining: m.total_units,
+            released: 0u8,
+            refunded: 0u8,
+            released_flag: false,
+            refunded_flag: false,
+        })
+    }
+
+    fn actions(m: EscrowModel, s: EscrowState, mut out: Vec<EscrowAction>) {
+        if step_escrow(m, s, .ReleaseOne) is .Some { out.push(.ReleaseOne) }
+        if step_escrow(m, s, .RefundRemaining) is .Some { out.push(.RefundRemaining) }
+    }
+
+    fn step(m: EscrowModel, s: EscrowState, a: EscrowAction) -> Option<EscrowState> {
+        step_escrow(m, s, a)
+    }
+
+    fn check(m: EscrowModel, s: EscrowState, mut broken: Vec<verify.FailureId>) {
+        if s.released_flag && s.refunded_flag {
+            broken.push(verify.FailureId.invariant("mixed_settlement", verify.FailureKind.Custom("exclusive_settlement")))
+        }
+        if s.remaining + s.released + s.refunded != m.total_units {
+            broken.push(verify.FailureId.invariant("conservation_violation", verify.FailureKind.Custom("unit_conservation")))
+        }
+    }
+}
+
+fn push_state(mut out: std.bytes.Bytes, s: EscrowState) {
+    out.push_str("{\"remaining\":")
+    out.push_u64(s.remaining.to_u64())
+    out.push_str(",\"released\":")
+    out.push_u64(s.released.to_u64())
+    out.push_str(",\"refunded\":")
+    out.push_u64(s.refunded.to_u64())
+    out.push_str(",\"releasedFlag\":")
+    out.push_str(if s.released_flag { "true" } else { "false" })
+    out.push_str(",\"refundedFlag\":")
+    out.push_str(if s.refunded_flag { "true" } else { "false" })
+    out.push_str("}")
+}
+
+pub fn run() -> str {
+    let m = EscrowModel { allow_mixed: false, total_units: 2u8 }
+    let sp = verify.spec<EscrowModel, EscrowState, EscrowAction>(m)
+    let opts = verify.ExploreOptions {
+        name: "escrow_safe",
+        max_states: Option.Some(2000u64),
+        max_depth: Option.Some(256u64),
+        deadlock: false,
+    }
+    let found = sp.try_explore(opts)
+    let states_len: u64 = found.space.states_len()
+    let edges_len: u64 = found.space.generated_edges()
+    let exhausted: bool = found.space.is_exhausted()
+    let max_state_depth: u64 = 0u64
+    for i: u64 in 0..states_len {
+        let sid: verify.StateId = std.arena.Ordinal.of(i)
+        let tr: Vec<EscrowAction> = found.space.trace(sid)
+        if tr.len() > max_state_depth { max_state_depth = tr.len() }
+    }
+
+    let out = std.bytes.Bytes.with_capacity(1024u64)
+    out.push_str("{\"model\":\"Escrow\",\"variant\":\"safe\"")
+    match found.verdict {
+        .Proved { stats } => {
+            let raw_depth: u64 = match stats { .Graph { depth, .. } => depth.to_u64(), .Linear { .. } => 0u64 }
+            out.push_str(",\"verdict\":\"PASS\",\"proofKind\":\"Proved\",\"terminationReason\":\"EXHAUSTIVE\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(raw_depth)
+            out.push_str(",\"exhausted\":")
+            out.push_str(if exhausted { "true" } else { "false" })
+            out.push_str(",\"witness\":null}")
+        }
+        .Bounded { states, edges, depth, reason } => {
+            let r = match reason { .MaxStates => "MAX_STATES", .MaxDepth => "MAX_DEPTH" }
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"proofKind\":\"Bounded\",\"terminationReason\":\"")
+            out.push_str(r)
+            out.push_str("\",\"discoveredStates\":")
+            out.push_u64(states)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(depth.to_u64())
+            out.push_str(",\"exhausted\":false,\"witness\":null}")
+        }
+        .Violated { id, witness, .. } => {
+            let steps: Vec<EscrowAction> = match witness {
+                .Trace { steps, .. } => steps,
+                .Lasso { stem, .. } => stem,
+                .Edge { steps, .. } => steps,
+                .Tape { .. } => [],
+            }
+            let inv: str = match id.kind { .Custom(lbl) => lbl, _ => id.kind.text() }
+            out.push_str(",\"verdict\":\"FAIL\",\"proofKind\":\"Violated\",\"terminationReason\":\"VIOLATION\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"exhausted\":")
+            out.push_str(if exhausted { "true" } else { "false" })
+            out.push_str(",\"witness\":{\"invariant\":\"")
+            out.push_str(inv)
+            out.push_str("\",\"actions\":[")
+            for i: u64 in 0..steps.len() {
+                if i > 0u64 { out.push_str(",") }
+                out.push_str("\"")
+                out.push_str(action_label(steps[i]))
+                out.push_str("\"")
+            }
+            out.push_str("],\"states\":[")
+            let cur = EscrowState { remaining: m.total_units, released: 0u8, refunded: 0u8, released_flag: false, refunded_flag: false }
+            push_state(mut out, cur)
+            for i: u64 in 0..steps.len() {
+                cur = match step_escrow(m, cur, steps[i]) { .Some(n) => n, .None => cur }
+                out.push_str(",")
+                push_state(mut out, cur)
+            }
+            out.push_str("]}}")
+        }
+        _ => out.push_str(",\"verdict\":\"OTHER\"}")
+    }
+    out.to_str() ?? ""
+}

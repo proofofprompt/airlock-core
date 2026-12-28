@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_mode_b_build:
+        description: "Fetch pinned toolchains and build/test Mode B authoring runtime"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Core Packages & CLI Demo (Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run repository hygiene check
+        run: npm run hygiene
+
+      - name: Verify committed SHA-256 manifests
+        run: |
+          (cd packages/engine && sha256sum -c SHA256SUMS)
+          (cd packages/evidence && sha256sum -c SHA256SUMS)
+          (cd packages/snapshots && sha256sum -c SHA256SUMS)
+
+      - name: Run @al9/evidence tests
+        run: npm run test:evidence
+
+      - name: Run @al9/engine tests
+        run: npm run test:engine
+
+      - name: Run @airlock-nine/snapshots tests
+        run: npm run test:snapshots
+
+      - name: Run standalone CLI demo
+        run: npm run demo
+
+  mode-b-optional:
+    name: Optional Mode B Build & Test (Linux)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_mode_b_build == true }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch pinned toolchains
+        run: bash scripts/fetch-toolchains.sh
+
+      - name: Build Mode B compiler WASM and AL9VFS1 pack
+        run: sh packages/authoring/scripts/build.sh
+
+      - name: Run @al9/authoring tests
+        run: npm run test:authoring

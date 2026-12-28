@@ -1,0 +1,44 @@
+namespace m2_core;
+
+test "m2 guarded exhaustive check, negative guards, and bounded_bfs parity" {
+    let b = common.explore_bounded<TimelockModel, TimelockState, TimelockAction>("m2_guarded", TimelockModel { guarded: true }, 100000u64, 1000000u64, 0xFFFF_FFFFu64)
+    assert b.verdict == "PASS"
+    assert b.discovered_states == 50u64
+    assert b.examined_edges == 94u64
+    assert b.max_state_depth == 8u64
+    assert b.raw_verify_depth == 8u64
+    assert b.space_exhausted
+
+    assert state_to_id(initial_state()) == 0u32
+    let id1 = step_by_id(true, 0u32, 0u32) // tick to slot 1
+    assert id1 >= 0i32
+    assert step_by_id(true, id1.to_u32(), 5u32) == -1i32 // withdraw_by_A denied 1 slot early
+    let id2 = step_by_id(true, id1.to_u32(), 0u32) // tick to slot 2
+    assert id2 >= 0i32
+    let idw = step_by_id(true, id2.to_u32(), 5u32) // withdraw_by_A allowed at slot 2
+    assert idw >= 0i32
+    assert check_state_by_id(idw.to_u32()) == 1i32
+    assert check_state_by_id(12960u32) == -1i32
+}
+
+test "m2 teaching fails on early withdrawal and ticking never erases violation" {
+    let b = common.explore_bounded<TimelockModel, TimelockState, TimelockAction>("m2_teaching", TimelockModel { guarded: false }, 100000u64, 1000000u64, 0xFFFF_FFFFu64)
+    assert b.verdict == "FAIL"
+    assert b.discovered_states == 13u64
+    assert b.examined_edges == 16u64
+    assert b.violated_invariant == "M2_UNLOCK_TIME"
+    assert b.witness_steps.len() == 1u64
+    assert b.witness_steps[0] == TimelockAction.WithdrawByA
+
+    // Post-violation tick persistence via state_id ABI
+    let bad_id = step_by_id(false, 0u32, 5u32) // withdraw_by_A at slot 0
+    assert bad_id >= 0i32
+    assert check_state_by_id(bad_id.to_u32()) == 0i32
+    let cur_id: u32 = bad_id.to_u32()
+    for _ in 0..4u64 {
+        let nxt = step_by_id(false, cur_id, 0u32) // tick
+        assert nxt >= 0i32
+        cur_id = nxt.to_u32()
+        assert check_state_by_id(cur_id) == 0i32
+    }
+}

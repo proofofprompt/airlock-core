@@ -1,0 +1,79 @@
+{
+  "schema": "al9.season-submissions.v1",
+  "seasonId": 1,
+  "syntheticFixtureOnly": true,
+  "submissions": [
+    {
+      "submissionId": "S1-SUB-001",
+      "publicAddress": "HUEDFfy8LmaZnSLDusT1NBmEGzf2qnhohk92hcpFYg1V",
+      "category": "model_counterexample",
+      "evidenceRef": "al9://season-1-synthetic/witness/m1-escrow-teaching-001",
+      "badgeCode": 101,
+      "submittedUtc": "2026-12-21T14:05:00Z"
+    },
+    {
+      "submissionId": "S1-SUB-002",
+      "publicAddress": "HUEDFfy8LmaZnSLDusT1NBmEGzf2qnhohk92hcpFYg1V",
+      "category": "crew_report",
+      "evidenceRef": "al9://season-1-synthetic/thread/reply-002",
+      "badgeCode": 104,
+      "submittedUtc": "2026-12-22T09:30:00Z"
+    },
+    {
+      "submissionId": "S1-SUB-003",
+      "publicAddress": "mBYmkLp7YUYVUzWE14D6sUdP6o6kvhZTN5q3FCLQkzE",
+      "category": "vent_the_cabin",
+      "evidenceRef": "al9://season-1-synthetic/witness/m0-airlock-teaching-003",
+      "badgeCode": 102,
+      "submittedUtc": "2026-12-22T11:15:00Z"
+    },
+    {
+      "submissionId": "S1-SUB-004",
+      "publicAddress": "mBYmkLp7YUYVUzWE14D6sUdP6o6kvhZTN5q3FCLQkzE",
+      "category": "remix",
+      "evidenceRef": "al9://season-1-synthetic/thread/remix-004",
+      "badgeCode": 103,
+      "submittedUtc": "2026-12-23T16:40:00Z"
+    },
+    {
+      "submissionId": "S1-SUB-005",
+      "publicAddress": "mBYmkLp7YUYVUzWE14D6sUdP6o6kvhZTN5q3FCLQkzE",
+      "category": "clipboard",
+      "evidenceRef": "al9://season-1-synthetic/thread/duplicate-clip-005",
+      "badgeCode": 105,
+      "submittedUtc": "2026-12-23T18:00:00Z"
+    },
+    {
+      "submissionId": "S1-SUB-006",
+      "publicAddress": "GAagumbFxjfWvc3eGEd9TaU5FJhYfCpna4kuLYmfvpJX",
+      "category": "model_counterexample",
+      "evidenceRef": "al9://season-1-synthetic/witness/m2-timelock-teaching-006",
+      "badgeCode": 101,
+      "submittedUtc": "2026-12-24T08:12:00Z"
+    },
+    {
+      "submissionId": "S1-SUB-007",
+      "publicAddress": "6qUZKGnDD7uMtbcqy5btuuSSVc4CWthipH87G3aK2tZk",
+      "category": "badge_attestation",
+      "evidenceRef": "al9://season-1-synthetic/witness/m3-multisig-teaching-007",
+      "badgeCode": 106,
+      "submittedUtc": "2026-12-24T19:45:00Z"
+    },
+    {
+      "submissionId": "S1-SUB-008",
+      "publicAddress": "69H2CqEYHTeinaY3bGDUN6MvJSc3pw7hWxGBvoY5LTPg",
+      "category": "briefing",
+      "evidenceRef": "al9://season-1-synthetic/thread/briefing-008",
+      "badgeCode": 100,
+      "submittedUtc": "2026-12-25T10:20:00Z"
+    },
+    {
+      "submissionId": "S1-SUB-009",
+      "publicAddress": "he44kmeWdKsZnePgLAVf7vg88zV6g1i7moetW5Zfmcp",
+      "category": "remix",
+      "evidenceRef": "al9://season-1-synthetic/thread/incomplete-009",
+      "badgeCode": 103,
+      "submittedUtc": "2026-12-26T22:00:00Z"
+    }
+  ]
+}

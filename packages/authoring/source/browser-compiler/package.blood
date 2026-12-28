@@ -1,0 +1,13 @@
+Package {
+    name: "browser-compiler"
+    src: "."
+    entry: "browser_compiler.root"
+    deps: [
+        Dep { name: "blood", caps: [.Net] }
+        Dep { name: "blood_core", caps: [] }
+    ]
+    caps: [.Net]
+    ffi: Ffi {
+        symbols: ["blood_browser_*"]
+    }
+}

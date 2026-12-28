@@ -1,0 +1,23 @@
+[package]
+name = "airlock_merkle_drop"
+version = "0.1.0"
+description = "Airlock Nine experimental, unaudited Solana Devnet Merkle v1 SPL test-mint distribution reference program (synthetic fixture only)"
+edition = "2021"
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "airlock_merkle_drop"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+
+[dependencies]
+anchor-lang = "=0.32.1"
+anchor-spl = "=0.32.1"
+solana-sha256-hasher = "2.3.0"

@@ -1,0 +1,18 @@
+Workspace {
+    members: [
+        "common",
+        "m0_core",
+        "m0_guarded",
+        "m0_teaching",
+        "m1_core",
+        "m1_guarded",
+        "m1_teaching",
+        "m2_core",
+        "m2_guarded",
+        "m2_teaching",
+        "m3_core",
+        "m3_guarded",
+        "m3_teaching",
+    ]
+    toolchain: "0.0.24"
+}

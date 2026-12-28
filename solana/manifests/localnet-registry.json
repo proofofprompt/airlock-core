@@ -1,0 +1,266 @@
+{
+  "schema": "al9.solana-registry-manifest.v1",
+  "cluster": "localnet",
+  "rpcUrl": "http://127.0.0.1:24360",
+  "genesisHash": "8NTc7Q6HwWGxXHbKxj4MTvZwZinLRkgKW5tzNGTTuNsa",
+  "generatedUtc": "2026-12-27T21:25:19.436Z",
+  "audited": false,
+  "mainnetAuthorized": false,
+  "scopeDisclaimer": "EXPERIMENTAL, UNAUDITED, DEVNET-ORIENTED reference test record. UNSUITABLE FOR PRODUCTION FUNDS WITHOUT FORMAL EXTERNAL AUDIT. Even REPLAY_ATTESTED certifies deterministic replay of the abstract finite-state Blood model ONLY — verifying a finite-state Blood model does NOT prove deployed Solana bytecode safety.",
+  "programId": "A3gi4iwmFgcayKtDJvDG1irmfVbfc43kFghxy5hWdetT",
+  "authorities": {
+    "authority": "3bEcpoTgk89RBvrUW1u5Kp4c1mPYkcFAnbN4nzK12YtL",
+    "badgeIssuer": "ETP8FNp4Wh2VU3hVCDoxG6RRVjj1LhAW2VURyChzMv7J",
+    "verifierAuthority": "N1ktEHeg8CKeYxNCiQLNP4JKhTW89w9TXrfhxq3aVbZ",
+    "finder": "BJjyv3N4Vv44bdt8ht1oMkEbEC1nDt7ULUtsVqieNiNe",
+    "badgeRecipient": "2m33e5CxgyunGM79JQvUxSmPuaiCjNywiMDbGFp6qCp4"
+  },
+  "pdas": {
+    "registryConfig": "EESmaLViBhcT5kmR6L4gLTFKhWU57KSXkxT9VubugEny",
+    "modelSpec": "BQDEgwqpfGvxo1jB4WGMbLc139kyWD1bMCRSUVrZMYFs",
+    "primaryCounterexampleProof": "HQ4q8yxmnhk9aA9jup3JseQ82MF3n9gJuahmwEJogk42",
+    "altCounterexampleProof": "GbRkzmKc23S7GtuGmbVJWYvkpiwvN61tjmnKBtcs339u",
+    "badgeRecord": "BmcEx7QWU16FLcyqCCBD8i2wzNf49eTevLM4jMtQAjmW",
+    "secondBadgeRecord": "8c9x1BeGnGmBQLoVm46QYnGzqGnwRSxxveCubZieqrrR"
+  },
+  "digests": {
+    "specHash": "e2eb1aee2760b10f986f995e700d0babef0cea941ff413b6c750217ea8cd9294",
+    "primaryTraceHash": "99cbd8211542b196a6eea8ff03b8cf72b4d125f638887ecfff2da195e8811a2b",
+    "altTraceHash": "2a7d3d91ea8437e2434e4af34030ebc348766ce24d445cbe9c41b25c03d6c794",
+    "replayDigest": "682fbf5c3b76ef18f982fe0a625b520516ee30b75bf25fa5f673e635a9eb3b85",
+    "badgeEvidenceDigest": "99cbd8211542b196a6eea8ff03b8cf72b4d125f638887ecfff2da195e8811a2b"
+  },
+  "transactions": {
+    "initConfig": "23C2vET4bmdd2DTTabDbu2Y2KSXhB2fadryuKeNweYebizerWzPZ8mM73pWrYHmjUzYbixu897179KvVhvfidgsG",
+    "updateConfig": "31Hz35BfopNiy6EZfm28i1iwkSuasG7umn7yAyb51ir3kiQQTRGdHR8ouvKpXUErGxoSJfUcjuz1gqa8prbnBYB1",
+    "registerModelSpec": "48sb43HhJHpLpLExdZP1w7ksPH8ApUNkvUdQyfqTSyMRWuRidx1ombZsLkTH3zaVMqDq1Urd1cEF1oTcKY5DNc94",
+    "submitPrimaryCounterexample": "2ewmhBewj14Ncc82yuZL4XafmAESAbGhF3v4gEmEd6wcmbjKaLaBAhniSTmLpGWUDPiuxqXZMS3pdSVRcae9t1jq",
+    "submitAltCounterexample": "4zShc3JwNDsknaqU6McqB4AUwFBVGCesTc4rBHtJKAE1W7M4MqJryGfeScQiZFLd7xDXdcDxDY6B81EY3Bp8cG1Y",
+    "attestCounterexampleReplay": "2t1Fy2jeSH7dSqyub5cZWMe3ojAWRFN8v3Bgf9rKU35maXjAE6Hi2VoV7jW4iraPKncZvbynbizFFP8q7sZdHKFD",
+    "issueQuestBadge": "5M1CaQBPhzoR7cqM5e3QXPJT3pzaz7Qp2WScPzB7Q6QhsC9XAXWUjbUr9WTT5XkAxCMJYJBdvwkufVw1NCSMnSe1"
+  },
+  "testSummary": {
+    "total": 24,
+    "passed": 24,
+    "failed": 0,
+    "allPassed": true
+  },
+  "tests": [
+    {
+      "name": "01_pda_derivation_parity_200_random_vectors",
+      "passed": true,
+      "durationMs": 199,
+      "detail": {
+        "vectorsChecked": 200
+      }
+    },
+    {
+      "name": "02_rfc8785_jcs_digest_parity_real_blood_m0",
+      "passed": true,
+      "durationMs": 4,
+      "detail": {
+        "specHash": "e2eb1aee2760b10f986f995e700d0babef0cea941ff413b6c750217ea8cd9294",
+        "primaryTraceHash": "99cbd8211542b196a6eea8ff03b8cf72b4d125f638887ecfff2da195e8811a2b",
+        "altTraceHash": "2a7d3d91ea8437e2434e4af34030ebc348766ce24d445cbe9c41b25c03d6c794"
+      }
+    },
+    {
+      "name": "03_strict_json_rejects_duplicate_keys",
+      "passed": true,
+      "durationMs": 1,
+      "detail": null
+    },
+    {
+      "name": "04_mainnet_url_and_genesis_refusal",
+      "passed": true,
+      "durationMs": 161,
+      "detail": null
+    },
+    {
+      "name": "05_unauthorized_init_config_rejected",
+      "passed": true,
+      "durationMs": 23,
+      "detail": {
+        "rejected": true,
+        "errorSummary": "AnchorError caused by account: program_data. Error Code: UnauthorizedDeployAuthority. Error Number: 6007. Error Message: signer is not the program upgrade/deployment authority."
+      }
+    },
+    {
+      "name": "06_authorized_init_config_succeeds",
+      "passed": true,
+      "durationMs": 240,
+      "detail": {
+        "signature": "23C2vET4bmdd2DTTabDbu2Y2KSXhB2fadryuKeNweYebizerWzPZ8mM73pWrYHmjUzYbixu897179KvVhvfidgsG",
+        "configPda": "EESmaLViBhcT5kmR6L4gLTFKhWU57KSXkxT9VubugEny"
+      }
+    },
+    {
+      "name": "07_duplicate_init_config_rejected",
+      "passed": true,
+      "durationMs": 8,
+      "detail": {
+        "rejected": true,
+        "errorSummary": "Simulation failed. \nMessage: Transaction simulation failed: Error processing Instruction 0: custom program error: 0x0. \nLogs: \n[\n  \"Program A3gi4iwmFgcayKtDJvDG1irmfVbfc43kFghxy5hWdetT invoke [1]\",\n  \"Program log: Instruction: InitConfig\",\n  \"Program 111111111"
+      }
+    },
+    {
+      "name": "08_unauthorized_update_config_rejected",
+      "passed": true,
+      "durationMs": 5,
+      "detail": {
+        "rejected": true,
+        "errorSummary": "AnchorError caused by account: config. Error Code: UnauthorizedAuthority. Error Number: 6008. Error Message: signer is not the configured registry authority.\nProgram log: Left:\nProgram log: 3bEcpoTgk89RBvrUW1u5Kp4c1mPYkcFAnbN4nzK12YtL\nProgram log: Right:\nProgr"
+      }
+    },
+    {
+      "name": "09_authorized_update_config_succeeds",
+      "passed": true,
+      "durationMs": 466,
+      "detail": {
+        "signature": "31Hz35BfopNiy6EZfm28i1iwkSuasG7umn7yAyb51ir3kiQQTRGdHR8ouvKpXUErGxoSJfUcjuz1gqa8prbnBYB1"
+      }
+    },
+    {
+      "name": "10_invalid_register_model_spec_inputs_rejected",
+      "passed": true,
+      "durationMs": 16,
+      "detail": {
+        "rZeroInv": true,
+        "rEmptyUri": true,
+        "rLongUri": true
+      }
+    },
+    {
+      "name": "11_register_model_spec_succeeds",
+      "passed": true,
+      "durationMs": 454,
+      "detail": {
+        "signature": "48sb43HhJHpLpLExdZP1w7ksPH8ApUNkvUdQyfqTSyMRWuRidx1ombZsLkTH3zaVMqDq1Urd1cEF1oTcKY5DNc94",
+        "modelPda": "BQDEgwqpfGvxo1jB4WGMbLc139kyWD1bMCRSUVrZMYFs"
+      }
+    },
+    {
+      "name": "12_duplicate_model_spec_rejected",
+      "passed": true,
+      "durationMs": 4,
+      "detail": {
+        "rejected": true,
+        "errorSummary": "Simulation failed. \nMessage: Transaction simulation failed: Error processing Instruction 0: custom program error: 0x0. \nLogs: \n[\n  \"Program A3gi4iwmFgcayKtDJvDG1irmfVbfc43kFghxy5hWdetT invoke [1]\",\n  \"Program log: Instruction: RegisterModelSpec\",\n  \"Program 11"
+      }
+    },
+    {
+      "name": "13_invalid_submit_counterexample_zero_steps_rejected",
+      "passed": true,
+      "durationMs": 4,
+      "detail": {
+        "rejected": true,
+        "errorSummary": "AnchorError thrown in programs/airlock_registry/src/lib.rs:135. Error Code: ZeroSteps. Error Number: 6003. Error Message: steps must be greater than zero."
+      }
+    },
+    {
+      "name": "14_submit_counterexample_primary_status_submitted",
+      "passed": true,
+      "durationMs": 495,
+      "detail": {
+        "signature": "2ewmhBewj14Ncc82yuZL4XafmAESAbGhF3v4gEmEd6wcmbjKaLaBAhniSTmLpGWUDPiuxqXZMS3pdSVRcae9t1jq",
+        "proofPda": "HQ4q8yxmnhk9aA9jup3JseQ82MF3n9gJuahmwEJogk42",
+        "status": 0
+      }
+    },
+    {
+      "name": "15_submit_second_distinct_witness_same_finder",
+      "passed": true,
+      "durationMs": 503,
+      "detail": {
+        "signature": "4zShc3JwNDsknaqU6McqB4AUwFBVGCesTc4rBHtJKAE1W7M4MqJryGfeScQiZFLd7xDXdcDxDY6B81EY3Bp8cG1Y",
+        "altProofPda": "GbRkzmKc23S7GtuGmbVJWYvkpiwvN61tjmnKBtcs339u",
+        "distinct": true
+      }
+    },
+    {
+      "name": "16_duplicate_counterexample_rejected",
+      "passed": true,
+      "durationMs": 5,
+      "detail": {
+        "rejected": true,
+        "errorSummary": "Simulation failed. \nMessage: Transaction simulation failed: Error processing Instruction 0: custom program error: 0x0. \nLogs: \n[\n  \"Program A3gi4iwmFgcayKtDJvDG1irmfVbfc43kFghxy5hWdetT invoke [1]\",\n  \"Program log: Instruction: SubmitCounterexample\",\n  \"Program"
+      }
+    },
+    {
+      "name": "17_unauthorized_attest_replay_rejected",
+      "passed": true,
+      "durationMs": 7,
+      "detail": {
+        "rejected": true,
+        "errorSummary": "AnchorError caused by account: config. Error Code: UnauthorizedVerifier. Error Number: 6009. Error Message: signer is not the configured verifier_authority.\nProgram log: Left:\nProgram log: N1ktEHeg8CKeYxNCiQLNP4JKhTW89w9TXrfhxq3aVbZ\nProgram log: Right:\nProgram"
+      }
+    },
+    {
+      "name": "18_authorized_attest_replay_transitions_0_to_1",
+      "passed": true,
+      "durationMs": 479,
+      "detail": {
+        "signature": "2t1Fy2jeSH7dSqyub5cZWMe3ojAWRFN8v3Bgf9rKU35maXjAE6Hi2VoV7jW4iraPKncZvbynbizFFP8q7sZdHKFD",
+        "status": 1,
+        "attestedAtSlot": "27",
+        "replayDigest": "682fbf5c3b76ef18f982fe0a625b520516ee30b75bf25fa5f673e635a9eb3b85"
+      }
+    },
+    {
+      "name": "19_duplicate_attest_replay_rejected",
+      "passed": true,
+      "durationMs": 5,
+      "detail": {
+        "rejected": true,
+        "errorSummary": "AnchorError thrown in programs/airlock_registry/src/lib.rs:173. Error Code: AlreadyAttested. Error Number: 6011. Error Message: counterexample proof has already been replay-attested."
+      }
+    },
+    {
+      "name": "20_unauthorized_issue_quest_badge_rejected",
+      "passed": true,
+      "durationMs": 5,
+      "detail": {
+        "rejected": true,
+        "errorSummary": "AnchorError caused by account: config. Error Code: UnauthorizedBadgeIssuer. Error Number: 6010. Error Message: signer is not the configured badge_issuer.\nProgram log: Left:\nProgram log: ETP8FNp4Wh2VU3hVCDoxG6RRVjj1LhAW2VURyChzMv7J\nProgram log: Right:\nProgram l"
+      }
+    },
+    {
+      "name": "21_authorized_issue_quest_badge_succeeds",
+      "passed": true,
+      "durationMs": 469,
+      "detail": {
+        "signature": "5M1CaQBPhzoR7cqM5e3QXPJT3pzaz7Qp2WScPzB7Q6QhsC9XAXWUjbUr9WTT5XkAxCMJYJBdvwkufVw1NCSMnSe1",
+        "badgePda": "BmcEx7QWU16FLcyqCCBD8i2wzNf49eTevLM4jMtQAjmW"
+      }
+    },
+    {
+      "name": "22_duplicate_quest_badge_rejected",
+      "passed": true,
+      "durationMs": 4,
+      "detail": {
+        "rejected": true,
+        "errorSummary": "Simulation failed. \nMessage: Transaction simulation failed: Error processing Instruction 0: custom program error: 0x0. \nLogs: \n[\n  \"Program A3gi4iwmFgcayKtDJvDG1irmfVbfc43kFghxy5hWdetT invoke [1]\",\n  \"Program log: Instruction: IssueQuestBadge\",\n  \"Program 1111"
+      }
+    },
+    {
+      "name": "23_distinct_badge_code_same_season_recipient_succeeds",
+      "passed": true,
+      "durationMs": 482,
+      "detail": {
+        "signature": "43fYq8xzqUZnKCf5BVeSann8Yku3FHgU6uy7bV5EKqgdLZhULkAkx6ngx8VVH2vFt2A2hjk3Hb87f51526Ej3gfb",
+        "badgePda2": "8c9x1BeGnGmBQLoVm46QYnGzqGnwRSxxveCubZieqrrR"
+      }
+    },
+    {
+      "name": "24_wallet_free_readonly_inspector_all_pdas_and_tamper_detection",
+      "passed": true,
+      "durationMs": 101,
+      "detail": {
+        "slot": 29,
+        "tamperedReason": [
+          "trace_hash_mismatch"
+        ]
+      }
+    }
+  ]
+}

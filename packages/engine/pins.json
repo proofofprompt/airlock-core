@@ -1,0 +1,50 @@
+{
+  "schema": "al9.engine-pins.v1",
+  "abiVersion": "al9-engine-v1",
+  "blood": {
+    "origin": "https://github.com/anomalyco/blood",
+    "releaseTag": "v0.0.24",
+    "commit": "41b020de0f8213cccfbd1d538d937ca0eb4b9c1a",
+    "versionString": "blood 0.0.24 (store vintage #e480e909)",
+    "archiveSha256MacosArm64": "092cfc0b1a1b47b59e237d0ccf419a0c39ccc57e2f88b348fea947490574fac7",
+    "binarySha256MacosArm64": "18d0656a4d78e459193b85099d68138313fe48c24ee2c2792162dc885c24fa2c",
+    "stdStoreSysrootSha256": "ac2d2de9c9d466b78eea059382390ec657fa5a77d4c43b931550533d0c429faf"
+  },
+  "verifyPackage": {
+    "name": "verify",
+    "source": ".Blood",
+    "origin": "https://github.com/anomalyco/blood.git",
+    "ref": "refs/tags/v0.0.24",
+    "commit": "41b020de0f8213cccfbd1d538d937ca0eb4b9c1a",
+    "path": "pkg/verify",
+    "version": "0.1.0",
+    "lockHash": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+    "caps": []
+  },
+  "wasiSdk": {
+    "origin": "https://github.com/WebAssembly/wasi-sdk",
+    "releaseTag": "wasi-sdk-35",
+    "dirName": "wasi-sdk-35.0",
+    "clangVersion": "23.1.6-wasi-sdk",
+    "wasmLdVersion": "LLD 23.1.6",
+    "archiveSha256MacosArm64": "257b6c4cf1fa06006418c59e7c53a5ccf7d7020a8f18698ddef5550c17db3109",
+    "clangSha256MacosArm64": "dc9680ab2e3789149fbd5b5b9c937eeb9d977fb89861911cbf5849dc20eea58b",
+    "wasmLdSha256MacosArm64": "df68572ca6ad809da9b8666131d5aeb731ccca9398749b1bae98659570e2ba0d"
+  },
+  "wasmLink": {
+    "target": "wasm32-unknown-unknown",
+    "emit": "cdylib",
+    "optLevel": "z",
+    "maxMemoryBytes": 67108864,
+    "maxMemoryPages": 1024,
+    "linkerFlag": "--max-memory=67108864",
+    "hostImportsRequired": 0
+  },
+  "operationalLimits": {
+    "defaultMaxStates": 100000,
+    "defaultMaxEdges": 1000000,
+    "defaultWallTimeMs": 5000,
+    "workerRecycleMemoryBytes": 16777216,
+    "hardWasmMemoryBytes": 67108864
+  }
+}

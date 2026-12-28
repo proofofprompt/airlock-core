@@ -1,0 +1,12 @@
+Package {
+    name: "m2_teaching"
+    src: "."
+    entry: "m2_teaching.root"
+    deps: [
+        Dep { name: "common", caps: [] }
+        Dep { name: "m2_core", caps: [] }
+    ]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["model_*"] }
+}

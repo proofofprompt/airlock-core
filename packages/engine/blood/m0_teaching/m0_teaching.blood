@@ -1,0 +1,39 @@
+namespace m0_teaching;
+
+@export("model_verify_run")
+pub fn model_verify_run(max_states: u32, max_edges: u32, max_depth: u32, mut out: [u8]) -> i32 {
+    common.write_bytes_out(m0_core.run_verify_json(false, max_states, max_edges, max_depth), mut out)
+}
+
+@export("model_metadata")
+pub fn model_metadata(mut out: [u8]) -> i32 {
+    common.write_bytes_out(m0_core.run_metadata_json(false), mut out)
+}
+
+@export("model_step")
+pub fn model_step(state_id: u32, action_id: u32) -> i32 {
+    m0_core.step_by_id(false, state_id, action_id)
+}
+
+@export("model_check_state")
+pub fn model_check_state(state_id: u32) -> i32 {
+    m0_core.check_state_by_id(state_id)
+}
+
+@export("model_actions_mask")
+pub fn model_actions_mask(state_id: u32) -> u32 {
+    m0_core.actions_mask_by_id(false, state_id)
+}
+
+@export("model_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x414c_3931u32 {
+        let buf: [u8; 4] = [0u8, 0u8, 0u8, 0u8]
+        let _ = model_verify_run(1u32, 1u32, 1u32, mut buf)
+        let _ = model_metadata(mut buf)
+        let _ = model_step(0u32, 0u32)
+        let _ = model_check_state(0u32)
+        let _ = model_actions_mask(0u32)
+    }
+    0x414c_3931u32
+}

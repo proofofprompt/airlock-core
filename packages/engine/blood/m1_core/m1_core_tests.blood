@@ -1,0 +1,33 @@
+namespace m1_core;
+
+test "m1 guarded exhaustive check, reachability, and bounded_bfs parity" {
+    let b = common.explore_bounded<EscrowModel, EscrowState, EscrowAction>("m1_guarded", EscrowModel { guarded: true }, 100000u64, 1000000u64, 0xFFFF_FFFFu64)
+    assert b.verdict == "PASS"
+    assert b.discovered_states == 4u64
+    assert b.examined_edges == 3u64
+    assert b.max_state_depth == 2u64
+    assert b.raw_verify_depth == 2u64
+    assert b.space_exhausted
+
+    // State id roundtrip and terminal freeze checks
+    let s0 = initial_state()
+    assert state_to_id(s0) == 0u32
+    let id1 = step_by_id(true, 0u32, 0u32)
+    assert id1 >= 0i32
+    assert step_by_id(true, id1.to_u32(), 1u32) == -1i32 // refund_remaining denied after release_one
+    let id2 = step_by_id(true, id1.to_u32(), 0u32)
+    assert id2 >= 0i32
+    assert actions_mask_by_id(true, id2.to_u32()) == 0u32 // terminal frozen
+    assert check_state_by_id(108u32) == -1i32
+}
+
+test "m1 teaching fails on mixed settlement at shortest depth 2" {
+    let b = common.explore_bounded<EscrowModel, EscrowState, EscrowAction>("m1_teaching", EscrowModel { guarded: false }, 100000u64, 1000000u64, 0xFFFF_FFFFu64)
+    assert b.verdict == "FAIL"
+    assert b.discovered_states == 5u64
+    assert b.examined_edges == 4u64
+    assert b.violated_invariant == "M1_MUTUAL_EXCLUSION"
+    assert b.witness_steps.len() == 2u64
+    assert b.witness_steps[0] == EscrowAction.ReleaseOne
+    assert b.witness_steps[1] == EscrowAction.RefundRemaining
+}

@@ -1,0 +1,126 @@
+/// Shared zero-capability UTF-8 JSON & WASM ABI helpers for Airlock Nine Mode A models (`al9-engine-v1`).
+namespace common;
+
+pub fn abi_version() -> str {
+    "al9-engine-v1"
+}
+
+pub fn compiler_version() -> str {
+    "0.0.24"
+}
+
+pub fn compiler_commit() -> str {
+    "41b020de0f8213cccfbd1d538d937ca0eb4b9c1a"
+}
+
+pub fn verify_library() -> str {
+    "pkg/verify 0.1.0"
+}
+
+pub fn synthetic_disclaimer() -> str {
+    "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths."
+}
+
+pub fn push_json_escaped(mut out: std.bytes.Bytes, s: str) {
+    out.push_byte(34u8)
+    for i: u64 in 0..s.len() {
+        let b: u8 = s.byte(i)
+        if b == 34u8 {
+            out.push_str("\\\"")
+        } else if b == 92u8 {
+            out.push_str("\\\\")
+        } else if b == 10u8 {
+            out.push_str("\\n")
+        } else if b == 13u8 {
+            out.push_str("\\r")
+        } else if b == 9u8 {
+            out.push_str("\\t")
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.push_byte(34u8)
+}
+
+pub fn push_bool(mut out: std.bytes.Bytes, v: bool) {
+    if v { out.push_str("true") } else { out.push_str("false") }
+}
+
+pub fn push_opt_u8(mut out: std.bytes.Bytes, v: u8) {
+    if v == 255u8 {
+        out.push_str("null")
+    } else {
+        out.push_u64(v.to_u64())
+    }
+}
+
+pub fn push_opt_auth(mut out: std.bytes.Bytes, v: u8) {
+    if v == 0u8 {
+        out.push_str("\"A\"")
+    } else if v == 1u8 {
+        out.push_str("\"B\"")
+    } else {
+        out.push_str("null")
+    }
+}
+
+pub fn push_members_mask(mut out: std.bytes.Bytes, mask: u8) {
+    if mask == 0u8 {
+        out.push_str("null")
+        return
+    }
+    out.push_byte(91u8) // '['
+    let first: bool = true
+    if (mask & 1u8) != 0u8 {
+        out.push_str("\"A\"")
+        first = false
+    }
+    if (mask & 2u8) != 0u8 {
+        if !first { out.push_byte(44u8) }
+        out.push_str("\"B\"")
+        first = false
+    }
+    if (mask & 4u8) != 0u8 {
+        if !first { out.push_byte(44u8) }
+        out.push_str("\"C\"")
+        first = false
+    }
+    if (mask & 8u8) != 0u8 {
+        if !first { out.push_byte(44u8) }
+        out.push_str("\"D\"")
+    }
+    out.push_byte(93u8) // ']'
+}
+
+pub struct SemanticsHeader {
+    pub engine: str,
+    pub model_key: str,
+    pub model_id: str,
+    pub short_id: str,
+    pub variant: str,
+}
+
+pub fn push_semantics_header(mut out: std.bytes.Bytes, h: SemanticsHeader) {
+    out.push_str("{\"abiVersion\":\"al9-engine-v1\",\"compilerVersion\":\"0.0.24\",\"verifyLibrary\":\"pkg/verify 0.1.0\",\"engine\":")
+    push_json_escaped(mut out, h.engine)
+    out.push_str(",\"semantics\":{\"traversal\":\"fifo-bfs\",\"checkTiming\":\"check-on-fifo-dequeue\",\"rawVerifyDepthNote\":\"pkg/verify 0.1.0 updates Graph.depth on revisit edges (space.blood:699); maxStateDepth is true shortest-path max depth.\"},\"modelKey\":")
+    push_json_escaped(mut out, h.model_key)
+    out.push_str(",\"modelId\":")
+    push_json_escaped(mut out, h.model_id)
+    out.push_str(",\"shortId\":")
+    push_json_escaped(mut out, h.short_id)
+    out.push_str(",\"variant\":")
+    push_json_escaped(mut out, h.variant)
+}
+
+pub fn write_bytes_out(src: std.bytes.Bytes, mut dst: [u8]) -> i32 {
+    let n: u64 = src.len()
+    if n > dst.len() {
+        return -1i32
+    }
+    let view_src: [u8] = src.view_of()
+    for i: u64 in 0..n {
+        dst[i] = view_src[i]
+    }
+    n.to_i32()
+}

@@ -1,0 +1,184 @@
+// @model-id: airlock-safe
+// @title: Airlock Doors · Guarded (PASS)
+// @variant: guarded
+// @domain: inner ∈ {false, true}, outer ∈ {false, true} (4 total states, 3 reachable)
+// @assumption: Single atomic door transition per step; interlock forbids opening a door while the opposite door is open.
+// @exclusion: Physical pressure sensors, relay timing, and concurrent hardware actuators are excluded.
+// @invariant: no_both_open :: !(inner && outer)
+// @actions: open_inner, open_outer, close_inner, close_outer
+namespace airlock_model;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct DoorState {
+    pub inner: bool,
+    pub outer: bool,
+}
+
+@derive(Eq, Copy, Show)
+pub enum DoorAction {
+    OpenInner,
+    OpenOuter,
+    CloseInner,
+    CloseOuter,
+}
+
+@derive(Copy)
+pub struct DoorModel {
+    pub guarded: bool,
+}
+
+fn action_label(a: DoorAction) -> str {
+    match a {
+        .OpenInner => "open_inner",
+        .OpenOuter => "open_outer",
+        .CloseInner => "close_inner",
+        .CloseOuter => "close_outer",
+    }
+}
+
+fn step_door(m: DoorModel, s: DoorState, a: DoorAction) -> Option<DoorState> {
+    match a {
+        .OpenInner => {
+            if s.inner || (m.guarded && s.outer) { return Option.None }
+            Option.Some(DoorState { inner: true, outer: s.outer })
+        }
+        .OpenOuter => {
+            if s.outer || (m.guarded && s.inner) { return Option.None }
+            Option.Some(DoorState { inner: s.inner, outer: true })
+        }
+        .CloseInner => {
+            if !s.inner { return Option.None }
+            Option.Some(DoorState { inner: false, outer: s.outer })
+        }
+        .CloseOuter => {
+            if !s.outer { return Option.None }
+            Option.Some(DoorState { inner: s.inner, outer: false })
+        }
+    }
+}
+
+impl verify.Named<DoorAction> for DoorModel {
+    fn action_name(_m: DoorModel, a: DoorAction) -> str { action_label(a) }
+}
+
+impl verify.Model<DoorState, DoorAction> for DoorModel {
+    fn init(_m: DoorModel, mut out: Vec<DoorState>) {
+        out.push(DoorState { inner: false, outer: false })
+    }
+
+    fn actions(m: DoorModel, s: DoorState, mut out: Vec<DoorAction>) {
+        if step_door(m, s, .OpenInner) is .Some { out.push(.OpenInner) }
+        if step_door(m, s, .OpenOuter) is .Some { out.push(.OpenOuter) }
+        if step_door(m, s, .CloseInner) is .Some { out.push(.CloseInner) }
+        if step_door(m, s, .CloseOuter) is .Some { out.push(.CloseOuter) }
+    }
+
+    fn step(m: DoorModel, s: DoorState, a: DoorAction) -> Option<DoorState> {
+        step_door(m, s, a)
+    }
+
+    fn check(_m: DoorModel, s: DoorState, mut broken: Vec<verify.FailureId>) {
+        if s.inner && s.outer {
+            broken.push(verify.FailureId.invariant("airlock_breach", verify.FailureKind.Custom("no_both_open")))
+        }
+    }
+}
+
+fn push_state(mut out: std.bytes.Bytes, s: DoorState) {
+    out.push_str("{\"inner\":")
+    out.push_str(if s.inner { "true" } else { "false" })
+    out.push_str(",\"outer\":")
+    out.push_str(if s.outer { "true" } else { "false" })
+    out.push_str("}")
+}
+
+pub fn run() -> str {
+    let m = DoorModel { guarded: true }
+    let sp = verify.spec<DoorModel, DoorState, DoorAction>(m)
+    let opts = verify.ExploreOptions {
+        name: "airlock_safe",
+        max_states: Option.Some(2000u64),
+        max_depth: Option.Some(256u64),
+        deadlock: false,
+    }
+    let found = sp.try_explore(opts)
+    let states_len: u64 = found.space.states_len()
+    let edges_len: u64 = found.space.generated_edges()
+    let exhausted: bool = found.space.is_exhausted()
+    let max_state_depth: u64 = 0u64
+    for i: u64 in 0..states_len {
+        let sid: verify.StateId = std.arena.Ordinal.of(i)
+        let tr: Vec<DoorAction> = found.space.trace(sid)
+        if tr.len() > max_state_depth { max_state_depth = tr.len() }
+    }
+
+    let out = std.bytes.Bytes.with_capacity(512u64)
+    out.push_str("{\"model\":\"Airlock\",\"variant\":\"safe\"")
+    match found.verdict {
+        .Proved { stats } => {
+            let raw_depth: u64 = match stats { .Graph { depth, .. } => depth.to_u64(), .Linear { .. } => 0u64 }
+            out.push_str(",\"verdict\":\"PASS\",\"proofKind\":\"Proved\",\"terminationReason\":\"EXHAUSTIVE\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(raw_depth)
+            out.push_str(",\"exhausted\":")
+            out.push_str(if exhausted { "true" } else { "false" })
+            out.push_str(",\"witness\":null}")
+        }
+        .Bounded { states, edges, depth, reason } => {
+            let r = match reason { .MaxStates => "MAX_STATES", .MaxDepth => "MAX_DEPTH" }
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"proofKind\":\"Bounded\",\"terminationReason\":\"")
+            out.push_str(r)
+            out.push_str("\",\"discoveredStates\":")
+            out.push_u64(states)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(depth.to_u64())
+            out.push_str(",\"exhausted\":false,\"witness\":null}")
+        }
+        .Violated { id, witness, .. } => {
+            let steps: Vec<DoorAction> = match witness {
+                .Trace { steps, .. } => steps,
+                .Lasso { stem, .. } => stem,
+                .Edge { steps, .. } => steps,
+                .Tape { .. } => [],
+            }
+            let inv: str = match id.kind { .Custom(lbl) => lbl, _ => id.kind.text() }
+            out.push_str(",\"verdict\":\"FAIL\",\"proofKind\":\"Violated\",\"terminationReason\":\"VIOLATION\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"exhausted\":")
+            out.push_str(if exhausted { "true" } else { "false" })
+            out.push_str(",\"witness\":{\"invariant\":\"")
+            out.push_str(inv)
+            out.push_str("\",\"actions\":[")
+            for i: u64 in 0..steps.len() {
+                if i > 0u64 { out.push_str(",") }
+                out.push_str("\"")
+                out.push_str(action_label(steps[i]))
+                out.push_str("\"")
+            }
+            out.push_str("],\"states\":[")
+            let cur = DoorState { inner: false, outer: false }
+            push_state(mut out, cur)
+            for i: u64 in 0..steps.len() {
+                cur = match step_door(m, cur, steps[i]) { .Some(n) => n, .None => cur }
+                out.push_str(",")
+                push_state(mut out, cur)
+            }
+            out.push_str("]}}")
+        }
+        _ => out.push_str(",\"verdict\":\"OTHER\"}")
+    }
+    out.to_str() ?? ""
+}

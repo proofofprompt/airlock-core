@@ -1,0 +1,201 @@
+{
+  "schema": "al9.solana-drop-manifest.v1",
+  "cluster": "localnet",
+  "genesisHash": "2MZ2P9Qr84gTWdocbusp8icC4jxEc6xe7P961SnhNPBg",
+  "generatedUtc": "2026-12-27T21:45:17.029Z",
+  "audited": false,
+  "mainnetAuthorized": false,
+  "syntheticTestTokenOnly": true,
+  "productionSeasonLive": false,
+  "disclosure": "EXPERIMENTAL, UNAUDITED, DEVNET-ORIENTED reference test record using a localnet disposable SPL test mint fixture ONLY (NOT $AIRLOCK, zero economic value). UNSUITABLE FOR PRODUCTION FUNDS WITHOUT FORMAL EXTERNAL AUDIT. Verifying a finite-state Blood model does NOT prove deployed Solana bytecode safety.",
+  "programId": "3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9n6uxW",
+  "testMint": "CT8X3S8MSmWw9mZbPcMNWQgz36JZJiWno4KD1oXMWpgB",
+  "authorities": {
+    "deploymentAuthority": "98ei3iDt6s67hLVVtfg1rSU1iLcW9WtugngekguJD1px",
+    "publisher": "CaZXTRAqPGXaw5efDVM61aeJHXBPrae4A6tanYFbs8yd"
+  },
+  "pdas": {
+    "dropConfig": "Ec5BwVz3nMu9k2YU3XtdyGNc7enLi3Sm8yxe3DRPSSeh",
+    "epoch1": "7FdYp57CP4amfPDdsBmmyFaZvrhSSrw5GgFSFrjA2gs1",
+    "vault1": "GKi4eTkkfz7T9upmEHru8Y83hMxqVYc7mstLvR8Sqcu9",
+    "claimReceipt1Claimant1": "4qtQfaMgBZVy7vaD9Z3jBmzc6uRu5sDht9zRryZAaxQQ",
+    "claimReceipt1Claimant2": "2KB2WirYvMdTySKy5ESDjaxxrVeuxg5hfcUALsnSaWH4",
+    "epoch2": "Dr7vNvZNFXY9GTKi68HV1P28f9CJdYkUd895HzeGuVjU",
+    "vault2": "6McheDtgTJjyVaYv1FmAaQSWBTS7FzBCQgPg64KiNuXy"
+  },
+  "epoch1": {
+    "epochId": "1",
+    "merkleRoot": "6e7a02b780d0422db2045c5ecdc519cd97d2f53c994252cdc42b71196377bcac",
+    "snapshotSha256": "bb999b8f13254648b6291707065ceda04fe3c2faff6ce2d5c0e261bdfd01e8f7",
+    "totalAllocation": "7500000",
+    "expirySlot": "50021",
+    "reconciliation": {
+      "vaultInitial": "7500000",
+      "vaultRemaining": "3000000",
+      "vaultDelta": "4500000",
+      "sumReceipts": "4500000",
+      "epochClaimedTotal": "4500000",
+      "epochClaimCount": "2",
+      "balanced": true
+    }
+  },
+  "transactions": {
+    "initializeDropConfig": "5vXJXcXvGgrRuqd6ZpRWK3hiWj8TEawnLNkzL1BUQMpPYKCsMowMx95ktRrRNuqUkccVt3FrnZZ7zuoHEUvUzchF",
+    "initializeEpoch1Vault": "2CarNjVRJZzPinHV6Bygm5UNJf9gNZurJnxSbM52Vi7GqT4M4mA8nEa5YAjyJeEZ6x7AEFArhVaztJsEqsAVqUpz",
+    "publishEpoch1Root": "5S2YQrCTq529RSAdmNsV5i9y2Q6FBKKdU8t6hdk7SWL5JtPU4L7aqgtJyrbKoWdog5PKXQaAxRiU8yNJMwFm9B6x",
+    "claimClaimant1": "zW4pvda4WTosWhMsFceHUgPLJt6yfo11QMeTosDxAHGTrW3fvS6yZZxwR7gCnxy8z3F2AL8xpJKoe5mHnXozDsv",
+    "claimClaimant2": "5oX8ZceLmYSdkrbcadpLkwBtfYVzkL76MBZ2va4KvXZByKssf1Ez62nBZKt7JjtC5y42XipYdqZevdLVXyTz5BKX"
+  },
+  "testSummary": {
+    "totalChecks": 23,
+    "passed": 23,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "name": "unauthorized_initialize_drop_config_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "AnchorError caused by account: program_data. Error Code: UnauthorizedUpgradeAuthority. Error Number: 6022. Error Message: Signer is not the verified BPF Upgradeable Loader upgrade authority for this program. | UnauthorizedUpgradeAuthority | Signer is not the v"
+    },
+    {
+      "name": "initialize_drop_config",
+      "pass": true,
+      "signature": "5vXJXcXvGgrRuqd6ZpRWK3hiWj8TEawnLNkzL1BUQMpPYKCsMowMx95ktRrRNuqUkccVt3FrnZZ7zuoHEUvUzchF"
+    },
+    {
+      "name": "unauthorized_update_publisher_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "AnchorError caused by account: drop_config. Error Code: UnauthorizedAuthority. Error Number: 6000. Error Message: Unauthorized deployment authority.\nProgram log: Left:\nProgram log: 98ei3iDt6s67hLVVtfg1rSU1iLcW9WtugngekguJD1px\nProgram log: Right:\nProgram log: 7"
+    },
+    {
+      "name": "create_disposable_local_spl_test_mints",
+      "pass": true,
+      "testMint": "CT8X3S8MSmWw9mZbPcMNWQgz36JZJiWno4KD1oXMWpgB",
+      "wrongMint": "26MGkMUjACMeP92AYxvWWnpitfFTJ4AmVKwhdrystQhz"
+    },
+    {
+      "name": "unauthorized_initialize_epoch_vault_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "AnchorError caused by account: drop_config. Error Code: UnauthorizedPublisher. Error Number: 6001. Error Message: Unauthorized epoch publisher.\nProgram log: Left:\nProgram log: CaZXTRAqPGXaw5efDVM61aeJHXBPrae4A6tanYFbs8yd\nProgram log: Right:\nProgram log: 7SfJHg"
+    },
+    {
+      "name": "initialize_epoch_1_vault",
+      "pass": true,
+      "signature": "2CarNjVRJZzPinHV6Bygm5UNJf9gNZurJnxSbM52Vi7GqT4M4mA8nEa5YAjyJeEZ6x7AEFArhVaztJsEqsAVqUpz",
+      "vaultPda": "GKi4eTkkfz7T9upmEHru8Y83hMxqVYc7mstLvR8Sqcu9"
+    },
+    {
+      "name": "generate_and_verify_shuffled_snapshot_epoch1",
+      "pass": true,
+      "merkleRoot": "6e7a02b780d0422db2045c5ecdc519cd97d2f53c994252cdc42b71196377bcac",
+      "snapshotSha256": "bb999b8f13254648b6291707065ceda04fe3c2faff6ce2d5c0e261bdfd01e8f7",
+      "totalAllocation": "7500000"
+    },
+    {
+      "name": "underfunded_epoch_zero_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "AnchorError thrown in programs/airlock_merkle_drop/src/lib.rs:158. Error Code: UnderfundedVault. Error Number: 6007. Error Message: Vault token balance is less than total_allocation (underfunded publication rejected). | UnderfundedVault | Vault token balance i"
+    },
+    {
+      "name": "underfunded_epoch_short_by_1_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "AnchorError thrown in programs/airlock_merkle_drop/src/lib.rs:158. Error Code: UnderfundedVault. Error Number: 6007. Error Message: Vault token balance is less than total_allocation (underfunded publication rejected). | UnderfundedVault | Vault token balance i"
+    },
+    {
+      "name": "past_expiry_slot_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "AnchorError thrown in programs/airlock_merkle_drop/src/lib.rs:156. Error Code: InvalidExpirySlot. Error Number: 6006. Error Message: Expiry slot must be strictly greater than current slot. | InvalidExpirySlot | Expiry slot must be strictly greater than current"
+    },
+    {
+      "name": "publish_funded_epoch_1_root",
+      "pass": true,
+      "signature": "5S2YQrCTq529RSAdmNsV5i9y2Q6FBKKdU8t6hdk7SWL5JtPU4L7aqgtJyrbKoWdog5PKXQaAxRiU8yNJMwFm9B6x",
+      "dropEpochPda": "7FdYp57CP4amfPDdsBmmyFaZvrhSSrw5GgFSFrjA2gs1"
+    },
+    {
+      "name": "duplicate_epoch_publication_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "Simulation failed. \nMessage: Transaction simulation failed: Error processing Instruction 0: custom program error: 0x0. \nLogs: \n[\n  \"Program 3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9n6uxW invoke [1]\",\n  \"Program log: Instruction: PublishEpochRoot\",\n  \"Program 111"
+    },
+    {
+      "name": "wrong_amount_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "AnchorError thrown in programs/airlock_merkle_drop/src/lib.rs:217. Error Code: InvalidMerkleProof. Error Number: 6018. Error Message: Merkle v1 proof verification failed. | InvalidMerkleProof | Merkle v1 proof verification failed | Program 3xVSytzx13unaGKMWfHd"
+    },
+    {
+      "name": "wrong_mint_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "AnchorError caused by account: destination. Error Code: InvalidMint. Error Number: 6013. Error Message: Token account mint does not match epoch mint. | InvalidMint | Token account mint does not match epoch mint | Program 3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9"
+    },
+    {
+      "name": "wrong_recipient_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "AnchorError caused by account: destination. Error Code: InvalidRecipient. Error Number: 6014. Error Message: Destination token account owner does not match claimant signer. | InvalidRecipient | Destination token account owner does not match claimant signer | P"
+    },
+    {
+      "name": "invalid_proof_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "AnchorError thrown in programs/airlock_merkle_drop/src/lib.rs:217. Error Code: InvalidMerkleProof. Error Number: 6018. Error Message: Merkle v1 proof verification failed. | InvalidMerkleProof | Merkle v1 proof verification failed | Program 3xVSytzx13unaGKMWfHd"
+    },
+    {
+      "name": "atomic_rollback_on_transfer_failure_verified",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "Simulation failed. \nMessage: Transaction simulation failed: Error processing Instruction 0: custom program error: 0x11. \nLogs: \n[\n  \"Program 3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9n6uxW invoke [1]\",\n  \"Program log: Instruction: ClaimQuestAllocation\",\n  \"Progra"
+    },
+    {
+      "name": "successful_claim_claimant_1",
+      "pass": true,
+      "signature": "zW4pvda4WTosWhMsFceHUgPLJt6yfo11QMeTosDxAHGTrW3fvS6yZZxwR7gCnxy8z3F2AL8xpJKoe5mHnXozDsv",
+      "amount": "2500000"
+    },
+    {
+      "name": "successful_claim_claimant_2_after_thaw",
+      "pass": true,
+      "signature": "5oX8ZceLmYSdkrbcadpLkwBtfYVzkL76MBZ2va4KvXZByKssf1Ez62nBZKt7JjtC5y42XipYdqZevdLVXyTz5BKX",
+      "amount": "2000000"
+    },
+    {
+      "name": "duplicate_claim_rejected",
+      "pass": true,
+      "rejected": true,
+      "errorSummary": "Simulation failed. \nMessage: Transaction simulation failed: Error processing Instruction 0: custom program error: 0x0. \nLogs: \n[\n  \"Program 3xVSytzx13unaGKMWfHd9D821WZW4njSJ1n5yo9n6uxW invoke [1]\",\n  \"Program log: Instruction: ClaimQuestAllocation\",\n  \"Program"
+    },
+    {
+      "name": "exact_reconciliation_epoch_1",
+      "pass": true,
+      "vaultInitial": "7500000",
+      "vaultRemaining": "3000000",
+      "vaultDelta": "4500000",
+      "sumReceipts": "4500000",
+      "epochClaimedTotal": "4500000",
+      "epochClaimCount": "2"
+    },
+    {
+      "name": "expiry_boundary_rejected",
+      "pass": true,
+      "epoch2ExpirySlot": 41,
+      "observedExpiredSlot": 41,
+      "rejected": true,
+      "errorSummary": "AnchorError thrown in programs/airlock_merkle_drop/src/lib.rs:208. Error Code: EpochExpired. Error Number: 6017. Error Message: Epoch has expired (current slot >= expiry_slot). | EpochExpired | Epoch has expired (current slot >= expiry_slot) | Program 3xVSytzx"
+    },
+    {
+      "name": "readonly_eligibility_client_verified_against_localnet",
+      "pass": true,
+      "epoch1Claimant1State": "eligible",
+      "epoch1NonClaimantState": "absent",
+      "epoch2Claimant1State": "expired"
+    }
+  ]
+}

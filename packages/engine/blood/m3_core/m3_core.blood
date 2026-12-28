@@ -1,0 +1,783 @@
+/// Airlock Nine Mode A: M3 (2-of-3 Multisig) finite-state model (`al9-engine-v1`).
+/// Uses official Blood `pkg/verify 0.1.0` and native bounded-edge BFS over `verify.Model<S, A>`.
+namespace m3_core;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct MultisigState {
+    pub epoch: u8,             // 0..1
+    pub members_mask: u8,      // bit0=A(1), bit1=B(2), bit2=C(4), bit3=D(8); valid: 7, 14, 13, 11
+    pub status: u8,            // 0=Live, 1=Cancelled, 2=Executed
+    pub vote_a: u8,            // 255=null, 0=epoch0, 1=epoch1
+    pub vote_b: u8,
+    pub vote_c: u8,
+    pub vote_d: u8,
+    pub exec_epoch: u8,        // 255=null
+    pub exec_members_mask: u8, // 0=null, 7, 14, 13, 11
+    pub exec_vote_a: u8,       // 255=null
+    pub exec_vote_b: u8,
+    pub exec_vote_c: u8,
+    pub exec_vote_d: u8,
+}
+
+@derive(Eq, Copy, Show)
+pub enum MultisigAction {
+    ApproveA,
+    ApproveB,
+    ApproveC,
+    ApproveD,
+    RotateReplaceA,
+    RotateReplaceB,
+    RotateReplaceC,
+    Cancel,
+    Execute,
+}
+
+@derive(Copy)
+pub struct MultisigModel {
+    pub guarded: bool,
+}
+
+pub fn initial_state() -> MultisigState {
+    MultisigState {
+        epoch: 0u8,
+        members_mask: 7u8, // {A, B, C}
+        status: 0u8,       // Live
+        vote_a: 255u8,
+        vote_b: 255u8,
+        vote_c: 255u8,
+        vote_d: 255u8,
+        exec_epoch: 255u8,
+        exec_members_mask: 0u8,
+        exec_vote_a: 255u8,
+        exec_vote_b: 255u8,
+        exec_vote_c: 255u8,
+        exec_vote_d: 255u8,
+    }
+}
+
+priv fn members_to_idx(mask: u8) -> u32 {
+    if mask == 7u8 { 0u32 }
+    else if mask == 14u8 { 1u32 }
+    else if mask == 13u8 { 2u32 }
+    else { 3u32 } // 11u8
+}
+
+priv fn idx_to_members(idx: u32) -> u8 {
+    if idx == 0u32 { 7u8 }
+    else if idx == 1u32 { 14u8 }
+    else if idx == 2u32 { 13u8 }
+    else { 11u8 }
+}
+
+priv fn opt_members_to_idx(mask: u8) -> u32 {
+    if mask == 0u8 { 0u32 }
+    else if mask == 7u8 { 1u32 }
+    else if mask == 14u8 { 2u32 }
+    else if mask == 13u8 { 3u32 }
+    else { 4u32 } // 11u8
+}
+
+priv fn idx_to_opt_members(idx: u32) -> u8 {
+    if idx == 0u32 { 0u8 }
+    else if idx == 1u32 { 7u8 }
+    else if idx == 2u32 { 14u8 }
+    else if idx == 3u32 { 13u8 }
+    else { 11u8 }
+}
+
+priv fn opt_epoch_to_idx(v: u8) -> u32 {
+    if v == 255u8 { 0u32 } else { v.to_u32() + 1u32 }
+}
+
+priv fn idx_to_opt_epoch(idx: u32) -> u8 {
+    if idx == 0u32 { 255u8 } else { (idx - 1u32).to_u8() }
+}
+
+/// Bijective mixed-radix encoding over 2*4*3*3^4*3*5*3^4 = 2,361,960 states (initial = 0).
+pub fn state_to_id(s: MultisigState) -> u32 {
+    let x: u32 = s.epoch.to_u32()
+    x = x * 4u32 + members_to_idx(s.members_mask)
+    x = x * 3u32 + s.status.to_u32()
+    x = x * 3u32 + opt_epoch_to_idx(s.vote_a)
+    x = x * 3u32 + opt_epoch_to_idx(s.vote_b)
+    x = x * 3u32 + opt_epoch_to_idx(s.vote_c)
+    x = x * 3u32 + opt_epoch_to_idx(s.vote_d)
+    x = x * 3u32 + opt_epoch_to_idx(s.exec_epoch)
+    x = x * 5u32 + opt_members_to_idx(s.exec_members_mask)
+    x = x * 3u32 + opt_epoch_to_idx(s.exec_vote_a)
+    x = x * 3u32 + opt_epoch_to_idx(s.exec_vote_b)
+    x = x * 3u32 + opt_epoch_to_idx(s.exec_vote_c)
+    x = x * 3u32 + opt_epoch_to_idx(s.exec_vote_d)
+    x
+}
+
+pub fn state_from_id(id: u32) -> Option<MultisigState> {
+    if id >= 2361960u32 {
+        return Option.None
+    }
+    let x: u32 = id
+    let evd: u32 = x % 3u32; x = x / 3u32
+    let evc: u32 = x % 3u32; x = x / 3u32
+    let evb: u32 = x % 3u32; x = x / 3u32
+    let eva: u32 = x % 3u32; x = x / 3u32
+    let em: u32 = x % 5u32; x = x / 5u32
+    let ee: u32 = x % 3u32; x = x / 3u32
+    let vd: u32 = x % 3u32; x = x / 3u32
+    let vc: u32 = x % 3u32; x = x / 3u32
+    let vb: u32 = x % 3u32; x = x / 3u32
+    let va: u32 = x % 3u32; x = x / 3u32
+    let st: u32 = x % 3u32; x = x / 3u32
+    let mem: u32 = x % 4u32; x = x / 4u32
+    let ep: u32 = x
+    Option.Some(MultisigState {
+        epoch: ep.to_u8(),
+        members_mask: idx_to_members(mem),
+        status: st.to_u8(),
+        vote_a: idx_to_opt_epoch(va),
+        vote_b: idx_to_opt_epoch(vb),
+        vote_c: idx_to_opt_epoch(vc),
+        vote_d: idx_to_opt_epoch(vd),
+        exec_epoch: idx_to_opt_epoch(ee),
+        exec_members_mask: idx_to_opt_members(em),
+        exec_vote_a: idx_to_opt_epoch(eva),
+        exec_vote_b: idx_to_opt_epoch(evb),
+        exec_vote_c: idx_to_opt_epoch(evc),
+        exec_vote_d: idx_to_opt_epoch(evd),
+    })
+}
+
+pub fn action_id_of(a: MultisigAction) -> u32 {
+    match a {
+        .ApproveA => 0u32,
+        .ApproveB => 1u32,
+        .ApproveC => 2u32,
+        .ApproveD => 3u32,
+        .RotateReplaceA => 4u32,
+        .RotateReplaceB => 5u32,
+        .RotateReplaceC => 6u32,
+        .Cancel => 7u32,
+        .Execute => 8u32,
+    }
+}
+
+pub fn action_name_str(a: MultisigAction) -> str {
+    match a {
+        .ApproveA => "approve_A",
+        .ApproveB => "approve_B",
+        .ApproveC => "approve_C",
+        .ApproveD => "approve_D",
+        .RotateReplaceA => "rotate_replace_A",
+        .RotateReplaceB => "rotate_replace_B",
+        .RotateReplaceC => "rotate_replace_C",
+        .Cancel => "cancel",
+        .Execute => "execute",
+    }
+}
+
+pub fn action_from_id(id: u32) -> Option<MultisigAction> {
+    if id == 0u32 { Option.Some(.ApproveA) }
+    else if id == 1u32 { Option.Some(.ApproveB) }
+    else if id == 2u32 { Option.Some(.ApproveC) }
+    else if id == 3u32 { Option.Some(.ApproveD) }
+    else if id == 4u32 { Option.Some(.RotateReplaceA) }
+    else if id == 5u32 { Option.Some(.RotateReplaceB) }
+    else if id == 6u32 { Option.Some(.RotateReplaceC) }
+    else if id == 7u32 { Option.Some(.Cancel) }
+    else if id == 8u32 { Option.Some(.Execute) }
+    else { Option.None }
+}
+
+pub fn qualifying_votes(mask: u8, epoch: u8, va: u8, vb: u8, vc: u8, vd: u8) -> u8 {
+    let c: u8 = 0u8
+    if ((mask & 1u8) != 0u8) && (va == epoch) { c = c + 1u8 }
+    if ((mask & 2u8) != 0u8) && (vb == epoch) { c = c + 1u8 }
+    if ((mask & 4u8) != 0u8) && (vc == epoch) { c = c + 1u8 }
+    if ((mask & 8u8) != 0u8) && (vd == epoch) { c = c + 1u8 }
+    c
+}
+
+pub fn raw_stored_votes(va: u8, vb: u8, vc: u8, vd: u8) -> u8 {
+    let c: u8 = 0u8
+    if va != 255u8 { c = c + 1u8 }
+    if vb != 255u8 { c = c + 1u8 }
+    if vc != 255u8 { c = c + 1u8 }
+    if vd != 255u8 { c = c + 1u8 }
+    c
+}
+
+pub fn step_multisig(guarded: bool, s: MultisigState, a: MultisigAction) -> Option<MultisigState> {
+    if s.status != 0u8 { return Option.None }
+    match a {
+        .ApproveA => {
+            if ((s.members_mask & 1u8) == 0u8) || (s.vote_a == s.epoch) { return Option.None }
+            let ns = s
+            ns.vote_a = s.epoch
+            Option.Some(ns)
+        }
+        .ApproveB => {
+            if ((s.members_mask & 2u8) == 0u8) || (s.vote_b == s.epoch) { return Option.None }
+            let ns = s
+            ns.vote_b = s.epoch
+            Option.Some(ns)
+        }
+        .ApproveC => {
+            if ((s.members_mask & 4u8) == 0u8) || (s.vote_c == s.epoch) { return Option.None }
+            let ns = s
+            ns.vote_c = s.epoch
+            Option.Some(ns)
+        }
+        .ApproveD => {
+            if ((s.members_mask & 8u8) == 0u8) || (s.vote_d == s.epoch) { return Option.None }
+            let ns = s
+            ns.vote_d = s.epoch
+            Option.Some(ns)
+        }
+        .RotateReplaceA => {
+            if s.epoch != 0u8 { return Option.None }
+            let ns = s
+            ns.epoch = 1u8
+            ns.members_mask = 14u8 // {B, C, D}
+            if guarded {
+                ns.vote_a = 255u8
+                ns.vote_b = 255u8
+                ns.vote_c = 255u8
+                ns.vote_d = 255u8
+            }
+            Option.Some(ns)
+        }
+        .RotateReplaceB => {
+            if s.epoch != 0u8 { return Option.None }
+            let ns = s
+            ns.epoch = 1u8
+            ns.members_mask = 13u8 // {A, C, D}
+            if guarded {
+                ns.vote_a = 255u8
+                ns.vote_b = 255u8
+                ns.vote_c = 255u8
+                ns.vote_d = 255u8
+            }
+            Option.Some(ns)
+        }
+        .RotateReplaceC => {
+            if s.epoch != 0u8 { return Option.None }
+            let ns = s
+            ns.epoch = 1u8
+            ns.members_mask = 11u8 // {A, B, D}
+            if guarded {
+                ns.vote_a = 255u8
+                ns.vote_b = 255u8
+                ns.vote_c = 255u8
+                ns.vote_d = 255u8
+            }
+            Option.Some(ns)
+        }
+        .Cancel => {
+            let ns = s
+            ns.status = 1u8
+            Option.Some(ns)
+        }
+        .Execute => {
+            let cnt: u8 = if guarded {
+                qualifying_votes(s.members_mask, s.epoch, s.vote_a, s.vote_b, s.vote_c, s.vote_d)
+            } else {
+                raw_stored_votes(s.vote_a, s.vote_b, s.vote_c, s.vote_d)
+            }
+            if cnt < 2u8 { return Option.None }
+            let ns = s
+            ns.status = 2u8
+            ns.exec_epoch = s.epoch
+            ns.exec_members_mask = s.members_mask
+            ns.exec_vote_a = s.vote_a
+            ns.exec_vote_b = s.vote_b
+            ns.exec_vote_c = s.vote_c
+            ns.exec_vote_d = s.vote_d
+            Option.Some(ns)
+        }
+    }
+}
+
+pub fn check_invariants_ok(s: MultisigState) -> bool {
+    let mem_ok: bool = if s.epoch == 0u8 {
+        s.members_mask == 7u8
+    } else if s.epoch == 1u8 {
+        s.members_mask == 14u8 || s.members_mask == 13u8 || s.members_mask == 11u8
+    } else {
+        false
+    }
+    if s.status != 2u8 {
+        let rec_ok: bool = s.exec_epoch == 255u8
+            && s.exec_members_mask == 0u8
+            && s.exec_vote_a == 255u8
+            && s.exec_vote_b == 255u8
+            && s.exec_vote_c == 255u8
+            && s.exec_vote_d == 255u8
+        return mem_ok && rec_ok
+    }
+    let rec_ok: bool = s.exec_epoch == s.epoch
+        && s.exec_members_mask == s.members_mask
+        && s.exec_vote_a == s.vote_a
+        && s.exec_vote_b == s.vote_b
+        && s.exec_vote_c == s.vote_c
+        && s.exec_vote_d == s.vote_d
+    let q: u8 = qualifying_votes(
+        s.exec_members_mask,
+        s.exec_epoch,
+        s.exec_vote_a,
+        s.exec_vote_b,
+        s.exec_vote_c,
+        s.exec_vote_d,
+    )
+    mem_ok && rec_ok && (q >= 2u8)
+}
+
+impl verify.Named<MultisigAction> for MultisigModel {
+    fn action_name(_m: MultisigModel, a: MultisigAction) -> str {
+        action_name_str(a)
+    }
+}
+
+impl verify.Model<MultisigState, MultisigAction> for MultisigModel {
+    fn init(_m: MultisigModel, mut out: Vec<MultisigState>) {
+        out.push(initial_state())
+    }
+
+    fn actions(m: MultisigModel, s: MultisigState, mut out: Vec<MultisigAction>) {
+        if s.status != 0u8 { return }
+        if ((s.members_mask & 1u8) != 0u8) && (s.vote_a != s.epoch) { out.push(.ApproveA) }
+        if ((s.members_mask & 2u8) != 0u8) && (s.vote_b != s.epoch) { out.push(.ApproveB) }
+        if ((s.members_mask & 4u8) != 0u8) && (s.vote_c != s.epoch) { out.push(.ApproveC) }
+        if ((s.members_mask & 8u8) != 0u8) && (s.vote_d != s.epoch) { out.push(.ApproveD) }
+        if s.epoch == 0u8 {
+            out.push(.RotateReplaceA)
+            out.push(.RotateReplaceB)
+            out.push(.RotateReplaceC)
+        }
+        out.push(.Cancel)
+        let cnt: u8 = if m.guarded {
+            qualifying_votes(s.members_mask, s.epoch, s.vote_a, s.vote_b, s.vote_c, s.vote_d)
+        } else {
+            raw_stored_votes(s.vote_a, s.vote_b, s.vote_c, s.vote_d)
+        }
+        if cnt >= 2u8 {
+            out.push(.Execute)
+        }
+    }
+
+    fn step(m: MultisigModel, s: MultisigState, a: MultisigAction) -> Option<MultisigState> {
+        step_multisig(m.guarded, s, a)
+    }
+
+    fn check(_m: MultisigModel, s: MultisigState, mut broken: Vec<verify.FailureId>) {
+        let mem_ok: bool = if s.epoch == 0u8 {
+            s.members_mask == 7u8
+        } else if s.epoch == 1u8 {
+            s.members_mask == 14u8 || s.members_mask == 13u8 || s.members_mask == 11u8
+        } else {
+            false
+        }
+        if !mem_ok {
+            broken.push(verify.FailureId.invariant("membership_valid", verify.FailureKind.Custom("M3_MEMBERSHIP_VALID")))
+        }
+        if s.status != 2u8 {
+            let rec_ok: bool = s.exec_epoch == 255u8
+                && s.exec_members_mask == 0u8
+                && s.exec_vote_a == 255u8
+                && s.exec_vote_b == 255u8
+                && s.exec_vote_c == 255u8
+                && s.exec_vote_d == 255u8
+            if !rec_ok {
+                broken.push(verify.FailureId.invariant("exec_record_consistency", verify.FailureKind.Custom("M3_EXEC_RECORD_CONSISTENCY")))
+            }
+        } else {
+            let rec_ok: bool = s.exec_epoch == s.epoch
+                && s.exec_members_mask == s.members_mask
+                && s.exec_vote_a == s.vote_a
+                && s.exec_vote_b == s.vote_b
+                && s.exec_vote_c == s.vote_c
+                && s.exec_vote_d == s.vote_d
+            if !rec_ok {
+                broken.push(verify.FailureId.invariant("exec_record_consistency", verify.FailureKind.Custom("M3_EXEC_RECORD_CONSISTENCY")))
+            }
+            let q: u8 = qualifying_votes(
+                s.exec_members_mask,
+                s.exec_epoch,
+                s.exec_vote_a,
+                s.exec_vote_b,
+                s.exec_vote_c,
+                s.exec_vote_d,
+            )
+            if q < 2u8 {
+                broken.push(verify.FailureId.invariant("qualifying_quorum", verify.FailureKind.Custom("M3_QUALIFYING_QUORUM")))
+            }
+        }
+    }
+}
+
+priv fn status_str(status: u8) -> str {
+    if status == 0u8 { "Live" }
+    else if status == 1u8 { "Cancelled" }
+    else { "Executed" }
+}
+
+priv fn push_state_obj(mut out: std.bytes.Bytes, s: MultisigState) {
+    out.push_str("{\"epoch\":")
+    out.push_u64(s.epoch.to_u64())
+    out.push_str(",\"execEpoch\":")
+    common.push_opt_u8(mut out, s.exec_epoch)
+    out.push_str(",\"execMembers\":")
+    common.push_members_mask(mut out, s.exec_members_mask)
+    out.push_str(",\"execVoteEpochA\":")
+    common.push_opt_u8(mut out, s.exec_vote_a)
+    out.push_str(",\"execVoteEpochB\":")
+    common.push_opt_u8(mut out, s.exec_vote_b)
+    out.push_str(",\"execVoteEpochC\":")
+    common.push_opt_u8(mut out, s.exec_vote_c)
+    out.push_str(",\"execVoteEpochD\":")
+    common.push_opt_u8(mut out, s.exec_vote_d)
+    out.push_str(",\"members\":")
+    common.push_members_mask(mut out, s.members_mask)
+    out.push_str(",\"status\":")
+    common.push_json_escaped(mut out, status_str(s.status))
+    out.push_str(",\"voteEpochA\":")
+    common.push_opt_u8(mut out, s.vote_a)
+    out.push_str(",\"voteEpochB\":")
+    common.push_opt_u8(mut out, s.vote_b)
+    out.push_str(",\"voteEpochC\":")
+    common.push_opt_u8(mut out, s.vote_c)
+    out.push_str(",\"voteEpochD\":")
+    common.push_opt_u8(mut out, s.vote_d)
+    out.push_str("}")
+}
+
+priv fn push_witness_json(mut out: std.bytes.Bytes, guarded: bool, inv_id: str, fid: str, detail: str, steps: Vec<MultisigAction>) {
+    out.push_str(",\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"witnessStepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"witnessActions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"witness\":{\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"failureId\":")
+    common.push_json_escaped(mut out, fid)
+    out.push_str(",\"detail\":")
+    common.push_json_escaped(mut out, detail)
+    out.push_str(",\"stepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"initialStateId\":0,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"actions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"steps\":[")
+    let cur = initial_state()
+    out.push_str("{\"step\":0,\"action\":null,\"actionId\":null,\"stateId\":")
+    out.push_u64(state_to_id(cur).to_u64())
+    out.push_str(",\"state\":")
+    push_state_obj(mut out, cur)
+    out.push_str(",\"invariantHolds\":")
+    common.push_bool(mut out, check_invariants_ok(cur))
+    out.push_str("}")
+    for i: u64 in 0..steps.len() {
+        let act: MultisigAction = steps[i]
+        let nxt: MultisigState = match step_multisig(guarded, cur, act) {
+            .Some(s2) => s2,
+            .None => cur,
+        }
+        cur = nxt
+        out.push_str(",{\"step\":")
+        out.push_u64(i + 1u64)
+        out.push_str(",\"action\":")
+        common.push_json_escaped(mut out, action_name_str(act))
+        out.push_str(",\"actionId\":")
+        out.push_u64(action_id_of(act).to_u64())
+        out.push_str(",\"stateId\":")
+        out.push_u64(state_to_id(cur).to_u64())
+        out.push_str(",\"state\":")
+        push_state_obj(mut out, cur)
+        out.push_str(",\"invariantHolds\":")
+        common.push_bool(mut out, check_invariants_ok(cur))
+        out.push_str("}")
+    }
+    out.push_str("]}")
+}
+
+pub fn run_metadata_json(guarded: bool) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(4096u64)
+    let mkey: str = if guarded { "m3-guarded" } else { "m3-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    out.push_str("{\"abiVersion\":\"al9-engine-v1\",\"compilerVersion\":\"0.0.24\",\"compilerCommit\":\"41b020de0f8213cccfbd1d538d937ca0eb4b9c1a\",\"verifyLibrary\":\"pkg/verify 0.1.0\",\"engine\":\"blood-pkg-verify\",\"modelKey\":")
+    common.push_json_escaped(mut out, mkey)
+    out.push_str(",\"modelId\":\"M3-multisig-2of3\",\"shortId\":\"M3\",\"title\":\"M3 · 2-of-3 Multisig\",\"variant\":")
+    common.push_json_escaped(mut out, variant)
+    out.push_str(",\"description\":")
+    if guarded {
+        common.push_json_escaped(mut out, "2-of-3 multisig proposal model with single-epoch member rotation (guarded). Clears prior approvals on rotation and requires >= 2 distinct active current-epoch approvals to execute.")
+    } else {
+        common.push_json_escaped(mut out, "2-of-3 multisig teaching model (unguarded). Retains stale epoch-0 approvals across member rotation and counts raw stored votes so BFS discovers a 4-step stale-quorum execution counterexample.")
+    }
+    out.push_str(",\"initialStateId\":0,\"stateIdDomainSize\":2361960,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"finiteDomains\":[{\"field\":\"epoch\",\"type\":\"u8\",\"domain\":[0,1],\"initial\":0,\"role\":\"Membership epoch (at most one rotation)\"},{\"field\":\"members\",\"type\":\"subset(3)\",\"domain\":[[\"A\",\"B\",\"C\"],[\"B\",\"C\",\"D\"],[\"A\",\"C\",\"D\"],[\"A\",\"B\",\"D\"]],\"initial\":[\"A\",\"B\",\"C\"],\"role\":\"Current active 3-member set\"},{\"field\":\"status\",\"type\":\"enum\",\"domain\":[\"Live\",\"Cancelled\",\"Executed\"],\"initial\":\"Live\",\"role\":\"Proposal lifecycle status\"},{\"field\":\"voteEpochA..D\",\"type\":\"u8|null\",\"domain\":[null,0,1],\"initial\":null,\"role\":\"Epoch of stored approval per signer\"},{\"field\":\"exec*\",\"type\":\"snapshot|null\",\"domain\":[\"null\",\"recorded\"],\"initial\":null,\"role\":\"Frozen membership and approval snapshot recorded at execution\"}]")
+    out.push_str(",\"actionOrder\":[\"approve_A\",\"approve_B\",\"approve_C\",\"approve_D\",\"rotate_replace_A\",\"rotate_replace_B\",\"rotate_replace_C\",\"cancel\",\"execute\"]")
+    if guarded {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"approve_A\",\"guard\":\"status==Live && A in members && voteEpochA != epoch\",\"effect\":\"voteEpochA = epoch\"},{\"id\":1,\"action\":\"approve_B\",\"guard\":\"status==Live && B in members && voteEpochB != epoch\",\"effect\":\"voteEpochB = epoch\"},{\"id\":2,\"action\":\"approve_C\",\"guard\":\"status==Live && C in members && voteEpochC != epoch\",\"effect\":\"voteEpochC = epoch\"},{\"id\":3,\"action\":\"approve_D\",\"guard\":\"status==Live && D in members && voteEpochD != epoch\",\"effect\":\"voteEpochD = epoch\"},{\"id\":4,\"action\":\"rotate_replace_A\",\"guard\":\"status==Live && epoch==0\",\"effect\":\"epoch=1; members=[B,C,D]; clear all votes\"},{\"id\":5,\"action\":\"rotate_replace_B\",\"guard\":\"status==Live && epoch==0\",\"effect\":\"epoch=1; members=[A,C,D]; clear all votes\"},{\"id\":6,\"action\":\"rotate_replace_C\",\"guard\":\"status==Live && epoch==0\",\"effect\":\"epoch=1; members=[A,B,D]; clear all votes\"},{\"id\":7,\"action\":\"cancel\",\"guard\":\"status==Live\",\"effect\":\"status = Cancelled\"},{\"id\":8,\"action\":\"execute\",\"guard\":\"status==Live && qualifyingVotes >= 2\",\"effect\":\"status = Executed; record snapshot\"}]")
+    } else {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"approve_A\",\"guard\":\"status==Live && A in members && voteEpochA != epoch\",\"effect\":\"voteEpochA = epoch\"},{\"id\":1,\"action\":\"approve_B\",\"guard\":\"status==Live && B in members && voteEpochB != epoch\",\"effect\":\"voteEpochB = epoch\"},{\"id\":2,\"action\":\"approve_C\",\"guard\":\"status==Live && C in members && voteEpochC != epoch\",\"effect\":\"voteEpochC = epoch\"},{\"id\":3,\"action\":\"approve_D\",\"guard\":\"status==Live && D in members && voteEpochD != epoch\",\"effect\":\"voteEpochD = epoch\"},{\"id\":4,\"action\":\"rotate_replace_A\",\"guard\":\"status==Live && epoch==0\",\"effect\":\"epoch=1; members=[B,C,D] (retains stale votes!)\"},{\"id\":5,\"action\":\"rotate_replace_B\",\"guard\":\"status==Live && epoch==0\",\"effect\":\"epoch=1; members=[A,C,D] (retains stale votes!)\"},{\"id\":6,\"action\":\"rotate_replace_C\",\"guard\":\"status==Live && epoch==0\",\"effect\":\"epoch=1; members=[A,B,D] (retains stale votes!)\"},{\"id\":7,\"action\":\"cancel\",\"guard\":\"status==Live\",\"effect\":\"status = Cancelled\"},{\"id\":8,\"action\":\"execute\",\"guard\":\"status==Live && rawStoredVotes >= 2 (stale votes counted!)\",\"effect\":\"status = Executed; record snapshot\"}]")
+    }
+    out.push_str(",\"assumptions\":[\"One live proposal; active set starts at {A,B,C} in epoch 0 with replacement D and at most one rotation.\",\"Active members may approve at most once per epoch; unauthorized actors are omitted.\",\"Cancel and execute are mutually terminal states.\",\"Execution records membership and approval snapshots for independent invariant verification.\"]")
+    out.push_str(",\"invariants\":[{\"id\":\"M3_MEMBERSHIP_VALID\",\"formula\":\"(epoch==0 => members==[A,B,C]) && (epoch==1 => D in members && len==3)\",\"description\":\"Active membership is always a valid 3-member set for the current epoch.\"},{\"id\":\"M3_EXEC_RECORD_CONSISTENCY\",\"formula\":\"(status!=Executed => exec*==null) && (status==Executed => exec*==current)\",\"description\":\"Execution snapshot exists iff status is Executed and matches execution-time state.\"},{\"id\":\"M3_QUALIFYING_QUORUM\",\"formula\":\"status==Executed => qualifyingVotes(execMembers, execEpoch, execVotes) >= 2\",\"description\":\"Independent recomputation confirms >= 2 distinct active current-epoch approvals.\"}]")
+    if guarded {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"PASS\",\"discoveredStates\":80,\"examinedEdges\":120,\"maxStateDepth\":5,\"rawVerifyDepth\":5,\"summary\":\"Exhaustive PASS over 80 reachable states and 120 edges at max depth 5; epoch-0 execution, post-rotation execution with D, and cancellation are all reachable.\"}")
+    } else {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"FAIL\",\"violatedInvariantId\":\"M3_QUALIFYING_QUORUM\",\"witnessStepCount\":4,\"witnessActions\":[\"approve_A\",\"approve_B\",\"rotate_replace_A\",\"execute\"],\"summary\":\"FAIL at depth 4 via approve_A -> approve_B -> rotate_replace_A -> execute violating M3_QUALIFYING_QUORUM.\"}")
+    }
+    out.push_str(",\"knownLimitations\":[\"Models one proposal and at most one membership rotation; omits multi-proposal concurrency, threshold reconfiguration, PDA derivation, and CPI side effects.\",\"Synthetic abstraction does not audit deployed Solana multisig bytecode.\"]")
+    out.push_str(",\"disclaimer\":")
+    common.push_json_escaped(mut out, common.synthetic_disclaimer())
+    out.push_str("}")
+    out
+}
+
+pub fn run_verify_json(guarded: bool, max_states_u32: u32, max_edges_u32: u32, max_depth_u32: u32) -> std.bytes.Bytes {
+    let model = MultisigModel { guarded }
+    let mkey: str = if guarded { "m3-guarded" } else { "m3-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    let out = std.bytes.Bytes.with_capacity(4096u64)
+
+    if max_edges_u32 != 0xFFFF_FFFFu32 {
+        let res = common.explore_bounded<MultisigModel, MultisigState, MultisigAction>(
+            mkey,
+            model,
+            max_states_u32.to_u64(),
+            max_edges_u32.to_u64(),
+            max_depth_u32.to_u64(),
+        )
+        let exec_epoch0: bool = false
+        let exec_epoch1_with_d: bool = false
+        let cancelled_reached: bool = false
+        for i: u64 in 0..res.states.len() {
+            let st: MultisigState = res.states[i]
+            if st.status == 2u8 && st.exec_epoch == 0u8 { exec_epoch0 = true }
+            if st.status == 2u8 && st.exec_epoch == 1u8 && st.exec_vote_d == 1u8 { exec_epoch1_with_d = true }
+            if st.status == 1u8 { cancelled_reached = true }
+        }
+        common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify-bounded", model_key: mkey, model_id: "M3-multisig-2of3", short_id: "M3", variant })
+        out.push_str(",\"verdict\":")
+        common.push_json_escaped(mut out, res.verdict)
+        out.push_str(",\"verifyProofKind\":")
+        common.push_json_escaped(mut out, res.proof_kind)
+        out.push_str(",\"terminationReason\":")
+        common.push_json_escaped(mut out, res.termination_reason)
+        out.push_str(",\"discoveredStates\":")
+        out.push_u64(res.discovered_states)
+        out.push_str(",\"examinedEdges\":")
+        out.push_u64(res.examined_edges)
+        out.push_str(",\"maxStateDepth\":")
+        out.push_u64(res.max_state_depth)
+        out.push_str(",\"rawVerifyDepth\":")
+        out.push_u64(res.raw_verify_depth)
+        out.push_str(",\"spaceExhausted\":")
+        common.push_bool(mut out, res.space_exhausted)
+        if res.verdict == "PASS" {
+            out.push_str(",\"positiveReachability\":{\"execEpoch0\":")
+            common.push_bool(mut out, exec_epoch0)
+            out.push_str(",\"execEpoch1FreshWithD\":")
+            common.push_bool(mut out, exec_epoch1_with_d)
+            out.push_str(",\"cancelled\":")
+            common.push_bool(mut out, cancelled_reached)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        } else if res.verdict == "FAIL" {
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, res.violated_invariant, res.failure_id, res.detail, res.witness_steps)
+            out.push_str("}")
+        } else {
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        return out
+    }
+
+    let sp = verify.spec<MultisigModel, MultisigState, MultisigAction>(model)
+    let opt_states: Option<u64> = if max_states_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_states_u32.to_u64()) }
+    let opt_depth: Option<u64> = if max_depth_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_depth_u32.to_u64()) }
+    let opts = verify.ExploreOptions {
+        name: mkey.clone(),
+        max_states: opt_states,
+        max_depth: opt_depth,
+        deadlock: false,
+    }
+    let found = sp.try_explore(opts)
+    let states_len: u64 = found.space.states_len()
+    let edges_len: u64 = found.space.generated_edges()
+    let exhausted: bool = found.space.is_exhausted()
+
+    let max_state_depth: u64 = 0u64
+    let exec_epoch0: bool = false
+    let exec_epoch1_with_d: bool = false
+    let cancelled_reached: bool = false
+    for i: u64 in 0..states_len {
+        let sid: verify.StateId = std.arena.Ordinal.of(i)
+        let tr: Vec<MultisigAction> = found.space.trace(sid)
+        if tr.len() > max_state_depth {
+            max_state_depth = tr.len()
+        }
+        match found.space.get_cloned(i) {
+            .Some(st) => {
+                if st.status == 2u8 && st.exec_epoch == 0u8 { exec_epoch0 = true }
+                if st.status == 2u8 && st.exec_epoch == 1u8 && st.exec_vote_d == 1u8 { exec_epoch1_with_d = true }
+                if st.status == 1u8 { cancelled_reached = true }
+            }
+            .None => {}
+        }
+    }
+
+    common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify", model_key: mkey, model_id: "M3-multisig-2of3", short_id: "M3", variant })
+    match found.verdict {
+        .Proved { stats } => {
+            let raw_depth: u64 = match stats {
+                .Graph { depth, .. } => depth.to_u64(),
+                .Linear { .. } => 0u64,
+            }
+            out.push_str(",\"verdict\":\"PASS\",\"verifyProofKind\":\"Proved\",\"terminationReason\":\"EXHAUSTIVE\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(raw_depth)
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":{\"execEpoch0\":")
+            common.push_bool(mut out, exec_epoch0)
+            out.push_str(",\"execEpoch1FreshWithD\":")
+            common.push_bool(mut out, exec_epoch1_with_d)
+            out.push_str(",\"cancelled\":")
+            common.push_bool(mut out, cancelled_reached)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Bounded { states, edges, depth, reason } => {
+            let reason_str: str = match reason {
+                .MaxStates => "MAX_STATES",
+                .MaxDepth => "MAX_DEPTH",
+            }
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Bounded\",\"terminationReason\":")
+            common.push_json_escaped(mut out, reason_str)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(depth.to_u64())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Violated { id, detail, witness, .. } => {
+            let steps: Vec<MultisigAction> = match witness {
+                .Trace { steps, .. } => steps,
+                .Lasso { stem, .. } => stem,
+                .Edge { steps, .. } => steps,
+                .Tape { .. } => [],
+            }
+            let inv_id: str = match id.kind {
+                .Custom(label) => label,
+                _ => id.kind.text(),
+            }
+            out.push_str(",\"verdict\":\"FAIL\",\"verifyProofKind\":\"Violated\",\"terminationReason\":\"VIOLATION\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(steps.len())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, inv_id, id.text(), detail, steps)
+            out.push_str("}")
+        }
+        .Sampled { .. } => {
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Sampled\",\"terminationReason\":\"SAMPLED\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Unknown { detail, .. } => {
+            out.push_str(",\"verdict\":\"ERROR\",\"verifyProofKind\":\"Unknown\",\"terminationReason\":\"UNKNOWN\",\"detail\":")
+            common.push_json_escaped(mut out, detail)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+    }
+    out
+}
+
+pub fn step_by_id(guarded: bool, state_id: u32, action_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    let a = match action_from_id(action_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    match step_multisig(guarded, s, a) {
+        .Some(nxt) => state_to_id(nxt).to_i32(),
+        .None => -1i32,
+    }
+}
+
+pub fn check_state_by_id(state_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    if check_invariants_ok(s) { 1i32 } else { 0i32 }
+}
+
+pub fn actions_mask_by_id(guarded: bool, state_id: u32) -> u32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return 0u32,
+    }
+    if s.status != 0u8 { return 0u32 }
+    let mask: u32 = 0u32
+    if ((s.members_mask & 1u8) != 0u8) && (s.vote_a != s.epoch) { mask = mask | 1u32 }
+    if ((s.members_mask & 2u8) != 0u8) && (s.vote_b != s.epoch) { mask = mask | 2u32 }
+    if ((s.members_mask & 4u8) != 0u8) && (s.vote_c != s.epoch) { mask = mask | 4u32 }
+    if ((s.members_mask & 8u8) != 0u8) && (s.vote_d != s.epoch) { mask = mask | 8u32 }
+    if s.epoch == 0u8 {
+        mask = mask | 16u32 | 32u32 | 64u32
+    }
+    mask = mask | 128u32 // cancel
+    let cnt: u8 = if guarded {
+        qualifying_votes(s.members_mask, s.epoch, s.vote_a, s.vote_b, s.vote_c, s.vote_d)
+    } else {
+        raw_stored_votes(s.vote_a, s.vote_b, s.vote_c, s.vote_d)
+    }
+    if cnt >= 2u8 {
+        mask = mask | 256u32 // execute
+    }
+    mask
+}

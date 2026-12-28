@@ -1,0 +1,86 @@
+namespace common;
+
+@derive(Eq, Hash, Copy, Show)
+priv struct RingState {
+    id: u32,
+}
+
+@derive(Eq, Copy, Show)
+priv struct RingAction {
+    k: u32,
+}
+
+@derive(Copy)
+priv struct RingModel {
+    num_states: u32,
+    branching: u32,
+    fail_at: u32,
+}
+
+impl verify.Named<RingAction> for RingModel {
+    fn action_name(_m: RingModel, a: RingAction) -> str {
+        "e_${a.k}"
+    }
+}
+
+impl verify.Model<RingState, RingAction> for RingModel {
+    fn init(_m: RingModel, mut out: Vec<RingState>) {
+        out.push(RingState { id: 0u32 })
+    }
+
+    fn actions(m: RingModel, _s: RingState, mut out: Vec<RingAction>) {
+        for k: u32 in 0u32..m.branching {
+            out.push(RingAction { k })
+        }
+    }
+
+    fn step(m: RingModel, s: RingState, a: RingAction) -> Option<RingState> {
+        if m.num_states == 0u32 || a.k >= m.branching {
+            return Option.None
+        }
+        let nxt: u32 = ((s.id.to_u64() + 1u64 + a.k.to_u64()) % m.num_states.to_u64()).to_u32()
+        Option.Some(RingState { id: nxt })
+    }
+
+    fn check(m: RingModel, s: RingState, mut broken: Vec<verify.FailureId>) {
+        if m.fail_at < m.num_states && s.id == m.fail_at {
+            broken.push(verify.FailureId.invariant("fault", verify.FailureKind.Custom("RING_FAULT")))
+        }
+    }
+}
+
+test "bounded_bfs enforces exact max_edges, max_states, and max_depth" {
+    let m = RingModel { num_states: 100u32, branching: 4u32, fail_at: 999u32 }
+    let r_full = explore_bounded<RingModel, RingState, RingAction>("ring_full", m, 0xFFFF_FFFFu64, 1000u64, 0xFFFF_FFFFu64)
+    assert r_full.verdict == "PASS"
+    assert r_full.discovered_states == 100u64
+    assert r_full.examined_edges == 400u64
+    assert r_full.space_exhausted
+
+    let r_edges = explore_bounded<RingModel, RingState, RingAction>("ring_edges", m, 0xFFFF_FFFFu64, 25u64, 0xFFFF_FFFFu64)
+    assert r_edges.verdict == "INCONCLUSIVE"
+    assert r_edges.termination_reason == "MAX_EDGES"
+    assert r_edges.examined_edges == 25u64
+    assert !r_edges.space_exhausted
+
+    let r_states = explore_bounded<RingModel, RingState, RingAction>("ring_states", m, 10u64, 1000u64, 0xFFFF_FFFFu64)
+    assert r_states.verdict == "INCONCLUSIVE"
+    assert r_states.termination_reason == "MAX_STATES"
+    assert r_states.discovered_states == 10u64
+    assert !r_states.space_exhausted
+
+    let r_depth = explore_bounded<RingModel, RingState, RingAction>("ring_depth", m, 1000u64, 1000u64, 2u64)
+    assert r_depth.verdict == "INCONCLUSIVE"
+    assert r_depth.termination_reason == "MAX_DEPTH"
+    assert !r_depth.space_exhausted
+}
+
+test "bounded_bfs reconstructs shortest violation witness" {
+    let m = RingModel { num_states: 20u32, branching: 2u32, fail_at: 5u32 }
+    let r = explore_bounded<RingModel, RingState, RingAction>("ring_fail", m, 1000u64, 1000u64, 1000u64)
+    assert r.verdict == "FAIL"
+    assert r.termination_reason == "VIOLATION"
+    assert r.violated_invariant == "RING_FAULT"
+    // Shortest path from 0 to 5 with steps +1 or +2 takes 3 steps (e.g. 0->1->3->5 or 0->2->4->5)
+    assert r.witness_steps.len() == 3u64
+}
