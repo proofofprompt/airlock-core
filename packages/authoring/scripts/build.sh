@@ -71,7 +71,8 @@ case "${HOST_OS}:${HOST_ARCH}" in
 esac
 
 # Strictly outside the Git repository
-CACHE_ROOT="${AIRLOCK_TOOLCHAIN_CACHE:-${TMPDIR:-/tmp}/airlock-core-toolchains}"
+BASE_TMP="${TMPDIR:-/tmp}"
+CACHE_ROOT="${AIRLOCK_TOOLCHAIN_CACHE:-${BASE_TMP%/}/airlock-core-toolchains}"
 ARCHIVES_DIR="$CACHE_ROOT/downloads"
 BUILD_RUN_DIR="$CACHE_ROOT/authoring-build-$$"
 WS_DIR="$BUILD_RUN_DIR/ws"

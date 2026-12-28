@@ -74,7 +74,7 @@ export class AuthoringClient {
     this.expectedWasmSha256 =
       o.expectedWasmSha256 !== undefined
         ? o.expectedWasmSha256
-        : ARTIFACT_PINS.compilerWasm.sha256;
+        : ARTIFACT_PINS.compilerWasm.acceptedSha256s;
     this.expectedVfsSha256 =
       o.expectedVfsSha256 !== undefined ? o.expectedVfsSha256 : ARTIFACT_PINS.vfsPack.sha256;
     this.cacheName = o.cacheName || ARTIFACT_PINS.cacheName;

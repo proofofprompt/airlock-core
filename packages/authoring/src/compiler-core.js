@@ -233,7 +233,7 @@ export class BloodAuthoringRuntime {
   async init({
     wasmBytes = null,
     wasmUrl = null,
-    expectedWasmSha256 = ARTIFACT_PINS.compilerWasm.sha256,
+    expectedWasmSha256 = ARTIFACT_PINS.compilerWasm.acceptedSha256s,
     vfsBytes = null,
     vfsUrl = null,
     expectedVfsSha256 = ARTIFACT_PINS.vfsPack.sha256,
