@@ -20,11 +20,11 @@ export const ARTIFACT_PINS = Object.freeze({
     sha256: "07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee",
     sha256ByHost: Object.freeze({
       "macos-arm64": "07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee",
-      "linux-x86_64": "2472645e6ce902212c82c8807036b0593f6b4a72a34cb3fca8732bfdb13b3fc0",
+      "linux-x86_64": "06f09d912c19a837b752021e4b00aec2f7db0e39ad0a62c50ffe2b405a3b85ff",
     }),
     acceptedSha256s: Object.freeze([
       "07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee",
-      "2472645e6ce902212c82c8807036b0593f6b4a72a34cb3fca8732bfdb13b3fc0",
+      "06f09d912c19a837b752021e4b00aec2f7db0e39ad0a62c50ffe2b405a3b85ff",
     ]),
     hostImportsCount: 0,
     cStubsCount: 0,

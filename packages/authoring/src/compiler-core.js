@@ -48,7 +48,7 @@ async function fetchOfflineFirst(url, cacheName = ARTIFACT_PINS.cacheName) {
     }
   }
   if (!resp) {
-    resp = await globalThis.fetch(url);
+    resp = await globalThis.fetch(url, { cache: "no-store" });
   }
   if (!resp || !resp.ok) {
     const status = resp ? resp.status : "NO_RESPONSE";

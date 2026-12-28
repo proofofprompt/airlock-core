@@ -96,22 +96,27 @@ npm run test:engine:rebuild
 
 ### 4.3 Mode B Compiler & VFS Build (`@al9/authoring`)
 
-Mode B's generated binaries exceed `10 MiB` and are gitignored. Build and test them locally using the shared toolchain cache:
+Mode B's generated binaries exceed `10 MiB` and are gitignored. Build and test them locally using the canonical toolchain cache (`/tmp/airlock-core-toolchains`):
 
 ```bash
 sh packages/authoring/scripts/build.sh
 npm run test:authoring
 ```
 
+**Canonical Linux `x86_64` Reference Environment & Measured Resources:**
+- **OS / Arch:** Ubuntu `24.04` LTS `x86_64` (verified bit-for-bit across independent Ubuntu 24.04 hosts and GitHub Actions `ubuntu-latest`).
+- **Canonical Toolchain Paths:** `BLOOD_BIN=/tmp/airlock-core-toolchains/blood-0.0.24-linux-x86_64/blood`, `WASI_DIR=/tmp/airlock-core-toolchains/wasi-sdk-35.0-linux-x86_64` (populated automatically by `scripts/fetch-toolchains.sh --with-source` or `packages/authoring/scripts/build.sh`).
+- **Measured Resources:** Peak RSS `~4.7 GiB` RAM during `--opt 3` LLVM compilation, `~1.5 GiB` disk in `/tmp/airlock-core-toolchains`, and `~9–16 minutes` wall time on `2–4` vCPU (`x86_64`).
+
 `packages/authoring/scripts/build.sh` compiles `browser-compiler.wasm` with `--opt 3 --emit cdylib --target wasm32-unknown-unknown` and packs `stdlib-verify-v0.0.24.vfs` (404 unmodified files). Expected reference SHA-256 digests (pinned in `packages/authoring/dist/authoring-manifest.json`; `packages/authoring/SHA256SUMS` covers git-tracked package files):
 
 | Artifact | Host Build Platform | Raw Size | Gzip-9 Size | Reference Pinned SHA-256 |
 |---|---|---:|---:|---|
+| `packages/authoring/dist/browser-compiler.wasm` | `linux-x86_64` (canonical) | `24,701,698 B` | `8,253,603 B` | `06f09d912c19a837b752021e4b00aec2f7db0e39ad0a62c50ffe2b405a3b85ff` |
 | `packages/authoring/dist/browser-compiler.wasm` | `macos-arm64` | `24,701,681 B` | `8,256,236 B` | `07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee` |
-| `packages/authoring/dist/browser-compiler.wasm` | `linux-x86_64` | `24,701,685 B` | `8,256,238 B` | `2472645e6ce902212c82c8807036b0593f6b4a72a34cb3fca8732bfdb13b3fc0` |
 | `packages/authoring/dist/stdlib-verify-v0.0.24.vfs` | `macos-arm64` & `linux-x86_64` | `12,128,181 B` | `2,793,168 B` | `8cdaba3c28836fafe4186f1ca9e7dce1fffc8a480545c66f5b21f8694967e5df` |
 
-> **Mode B Cross-Host Determinism Note:** While all 8 Mode A `.wasm` modules and `stdlib-verify-v0.0.24.vfs` (`8cdaba3c...`) reproduce byte-identically across hosts, `browser-compiler.wasm` (`~23.56 MiB`) is deterministic on a given host but can exhibit minor (~4–17 byte) host-environment variance across different Linux/macOS environments (even with identical pinned Blood `v0.0.24` and `wasi-sdk-35.0` archives). `packages/authoring/scripts/build.sh` fails closed on hash mismatch by default; set `ALLOW_SHA_DRIFT=1` only if you are explicitly evaluating a local rebuild on a host environment outside the recorded reference digests.
+> **Mode B Reproducibility & `WASI_DIR` Path Sensitivity:** On `linux-x86_64`, `browser-compiler.wasm` reproduces **bit-for-bit identically** (`06f09d91...`) across independent hosts, checkout paths, PIDs, and worker/thread counts when `wasi-sdk-35.0` resides at the canonical path `/tmp/airlock-core-toolchains/wasi-sdk-35.0-linux-x86_64`. Blood `v0.0.24` (`compiler/emit/cc_digest.blood`) folds `clang --version` (which prints `InstalledDir: <WASI_DIR>/bin`) into ThinLTO shard object digests; relocating `WASI_DIR` via a custom `AIRLOCK_TOOLCHAIN_CACHE` or building on another host OS/arch (`macos-arm64`, `linux-arm64`) alters a small subset of ThinLTO codegen decisions while preserving identical data/export sections, `0` host imports, and identical verification outputs. `packages/authoring/scripts/build.sh` fails closed on hash mismatch by default; do not use `ALLOW_SHA_DRIFT=1` for release verification.
 
 ---
 

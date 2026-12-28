@@ -176,11 +176,11 @@ fi
 # 2. wasi-sdk-35.0
 WASI_TARBALL="${DOWNLOADS_DIR}/${WASI_ARCHIVE}"
 WASI_MARKER="${WASI_INSTALL_DIR}/.sha256"
-if [[ ! -f "$WASI_MARKER" || "$(cat "$WASI_MARKER" 2>/dev/null || true)" != "$WASI_SHA256" ]]; then
+if [[ ! -f "$WASI_MARKER" || "$(cat "$WASI_MARKER" 2>/dev/null || true)" != "$WASI_SHA256" || ! -x "${WASI_INSTALL_DIR}/bin/wasm-ld" ]]; then
   download_verified "${WASI_SDK_RELEASE_BASE}/${WASI_ARCHIVE}" "$WASI_TARBALL" "$WASI_SHA256"
   rm -rf "$WASI_INSTALL_DIR"
   mkdir -p "$WASI_INSTALL_DIR"
-  tar -xzf "$WASI_TARBALL" -C "$WASI_INSTALL_DIR"
+  tar -xzf "$WASI_TARBALL" -C "$WASI_INSTALL_DIR" --strip-components=1
   printf '%s\n' "$WASI_SHA256" > "$WASI_MARKER"
 fi
 

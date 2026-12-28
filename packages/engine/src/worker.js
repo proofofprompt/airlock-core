@@ -45,7 +45,7 @@ async function resolveWasmBytes(payload) {
     if (b) return b;
   }
   if (payload.wasmUrl) {
-    const res = await fetch(payload.wasmUrl);
+    const res = await fetch(payload.wasmUrl, { cache: "no-store" });
     if (!res.ok) {
       const err = new Error(`Failed to fetch WASM module (${payload.wasmUrl}): HTTP ${res.status}`);
       err.code = "WASM_FETCH_FAILED";

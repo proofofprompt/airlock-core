@@ -37,16 +37,17 @@
           "gzip9Bytes": 8256236
         },
         "linux-x86_64": {
-          "sha256": "2472645e6ce902212c82c8807036b0593f6b4a72a34cb3fca8732bfdb13b3fc0",
-          "rawBytes": 24701685,
-          "gzip9Bytes": 8256238
+          "sha256": "06f09d912c19a837b752021e4b00aec2f7db0e39ad0a62c50ffe2b405a3b85ff",
+          "rawBytes": 24701698,
+          "gzip9Bytes": 8253603,
+          "canonicalWasiSdkDir": "/tmp/airlock-core-toolchains/wasi-sdk-35.0-linux-x86_64"
         }
       },
       "acceptedSha256s": [
         "07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee",
-        "2472645e6ce902212c82c8807036b0593f6b4a72a34cb3fca8732bfdb13b3fc0"
+        "06f09d912c19a837b752021e4b00aec2f7db0e39ad0a62c50ffe2b405a3b85ff"
       ],
-      "crossHostNote": "Compiled browser-compiler.wasm differs by 4 bytes between macos-arm64 and linux-x86_64 host toolchains; both have 0 host imports, 0 C stubs, and produce identical canonical verification outputs. stdlib-verify-v0.0.24.vfs is bit-for-bit identical across platforms.",
+      "crossHostNote": "Compiled browser-compiler.wasm is bit-for-bit reproducible on linux-x86_64 when built with the canonical toolchain cache path (/tmp/airlock-core-toolchains/wasi-sdk-35.0-linux-x86_64), verified across independent Ubuntu 24.04 hosts and GitHub Actions ubuntu-latest. Blood v0.0.24 folds clang --version InstalledDir into ThinLTO shard object digests, so changing WASI_SDK_DIR or building on macos-arm64 alters a small subset of ThinLTO codegen decisions while preserving 0 host imports, 0 C stubs, identical data/export sections, and identical canonical verification outputs. stdlib-verify-v0.0.24.vfs is bit-for-bit identical across all platforms.",
       "contentType": "application/wasm"
     },
     "vfsPack": {

@@ -153,12 +153,16 @@ export class AuthoringClient {
     }
 
     try {
+      await this._pruneStaleTier2Caches();
       const cache = await this.cachesImpl.open(this.cacheName);
       const [wResp, vResp] = await Promise.all([
         cache.match(this.wasmUrl, { ignoreSearch: true }),
         cache.match(this.vfsUrl, { ignoreSearch: true }),
       ]);
       if (!wResp || !vResp) {
+        if (wResp || vResp) {
+          await this.cachesImpl.delete(this.cacheName);
+        }
         this._setInstallState(INSTALL_STATES.NOT_INSTALLED, null);
         return false;
       }
@@ -223,7 +227,7 @@ export class AuthoringClient {
         if (onProgress) onProgress({ ...this.installProgress });
       };
 
-      const wasmResp = await this.fetchImpl(this.wasmUrl);
+      const wasmResp = await this.fetchImpl(this.wasmUrl, { cache: "no-store" });
       if (!wasmResp || !wasmResp.ok) {
         throw new Error(
           `Failed to download compiler WASM (${wasmResp ? wasmResp.status : "NETWORK_ERROR"})`
@@ -233,7 +237,7 @@ export class AuthoringClient {
         report(loaded, ARTIFACT_PINS.compilerWasm.file);
       });
 
-      const vfsResp = await this.fetchImpl(this.vfsUrl);
+      const vfsResp = await this.fetchImpl(this.vfsUrl, { cache: "no-store" });
       if (!vfsResp || !vfsResp.ok) {
         throw new Error(
           `Failed to download std/verify VFS pack (${vfsResp ? vfsResp.status : "NETWORK_ERROR"})`
@@ -263,21 +267,31 @@ export class AuthoringClient {
       }
 
       if (this.cachesImpl) {
-        const cache = await this.cachesImpl.open(this.cacheName);
-        await cache.put(
-          this.wasmUrl,
-          new Response(wasmBytes, {
-            status: 200,
-            headers: { "Content-Type": "application/wasm" },
-          })
-        );
-        await cache.put(
-          this.vfsUrl,
-          new Response(vfsBytes, {
-            status: 200,
-            headers: { "Content-Type": "application/octet-stream" },
-          })
-        );
+        try {
+          const cache = await this.cachesImpl.open(this.cacheName);
+          await cache.put(
+            this.wasmUrl,
+            new Response(wasmBytes, {
+              status: 200,
+              headers: { "Content-Type": "application/wasm" },
+            })
+          );
+          await cache.put(
+            this.vfsUrl,
+            new Response(vfsBytes, {
+              status: 200,
+              headers: { "Content-Type": "application/octet-stream" },
+            })
+          );
+          await this._pruneStaleTier2Caches();
+        } catch (cacheErr) {
+          try {
+            await this.cachesImpl.delete(this.cacheName);
+          } catch {
+            // Best-effort cleanup of partial write
+          }
+          throw cacheErr;
+        }
       }
 
       this.installProgress = {
@@ -292,6 +306,24 @@ export class AuthoringClient {
       const msg = String(err && err.message ? err.message : err);
       this._setInstallState(INSTALL_STATES.ERROR, msg);
       return this.getInstallState();
+    }
+  }
+
+  /**
+   * Remove superseded al9-authoring-tier2-* caches so application updates never
+   * leave incompatible compiler/VFS binaries in Cache Storage.
+   */
+  async _pruneStaleTier2Caches() {
+    if (!this.cachesImpl || typeof this.cachesImpl.keys !== "function") return;
+    try {
+      const names = await this.cachesImpl.keys();
+      await Promise.all(
+        names
+          .filter((n) => n.startsWith("al9-authoring-tier2-") && n !== this.cacheName)
+          .map((n) => this.cachesImpl.delete(n))
+      );
+    } catch {
+      // Non-fatal in constrained storage environments
     }
   }
 
