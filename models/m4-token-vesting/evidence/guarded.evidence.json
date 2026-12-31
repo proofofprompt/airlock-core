@@ -1,0 +1,135 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M4-token-vesting",
+    "revision": "1.0.0",
+    "variant": "guarded",
+    "sourceSha256": "376caa2ab5787116f32b0e269af5abe852061cdbd88afd2a9e82b953bdd3872e",
+    "assumptions": [
+      "Discrete monotonic slot horizon 0..3 with cliff at slot 1 and linear vesting schedule (slot 0 -> 0, slot 1 -> 1, slot 2 -> 2, slot 3 -> 3 tokens).",
+      "Single beneficiary and single revocable vesting schedule with unit-sized claims.",
+      "At most one revocation event; in the guarded model revocation freezes the claimable ceiling at vestedAt(slot)."
+    ],
+    "initialState": {
+      "slot": 0,
+      "claimed": 0,
+      "revoked": false,
+      "vestedAtRevocation": null,
+      "claimedBeforeCliff": false
+    },
+    "finiteDomains": [
+      {
+        "field": "slot",
+        "type": "int",
+        "domain": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "initial": 0,
+        "role": "Discrete monotonic slot clock with cliff at slot 1"
+      },
+      {
+        "field": "claimed",
+        "type": "int",
+        "domain": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "initial": 0,
+        "role": "Cumulative claimed token units"
+      },
+      {
+        "field": "revoked",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether the vesting schedule has been revoked"
+      },
+      {
+        "field": "vestedAtRevocation",
+        "type": "int|null",
+        "domain": [
+          null,
+          0,
+          1,
+          2,
+          3
+        ],
+        "initial": null,
+        "role": "Frozen vested entitlement recorded at revocation slot"
+      },
+      {
+        "field": "claimedBeforeCliff",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Sticky latch indicating any claim before cliff slot 1"
+      }
+    ],
+    "invariants": [
+      {
+        "id": "M4_VESTING_CAP",
+        "expression": "!claimedBeforeCliff && claimed <= (revoked ? vestedAtRevocation : vestedAt(slot))",
+        "description": "Beneficiary cannot claim tokens before cliff slot (slot 1) and cumulative claimed tokens must never exceed vested entitlement after revocation."
+      }
+    ],
+    "actions": [
+      "revoke",
+      "tick",
+      "claim_one"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m4-guarded",
+    "wasmSha256": "42d192f2a845f8fa0f6fb98178d17c5f092980d4be86e3f4be72f6208bb9ccb3",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "PASS",
+    "terminationReason": "EXHAUSTED",
+    "discoveredStates": 30,
+    "examinedEdges": 42,
+    "maxStateDepth": 7,
+    "rawVerifyDepth": 7,
+    "witnessDigest": null
+  },
+  "witness": null,
+  "digests": {
+    "descriptorDigest": "dd91c1eea09634d31e02fec5dfae69b5ba19ab832e86b4af51c97a8fad978f36",
+    "buildDigest": "41a06ce9864ffb562f61ae9ee9f2fd2e024eeb642cd7e57a003fccecca1f291f",
+    "witnessDigest": null,
+    "reportDigest": "df54d9ec02c8f08b7411d3ea47b97baffa99a120f3b86f4d1460eb6935e4fd6c",
+    "bundleDigest": "68eb663ebe21eaf5fd142599cd3b5f036cdba4bdf200edad4f97ff3b940a290a"
+  },
+  "nonDeterministicObservation": {
+    "solveMs": 0.596,
+    "memoryAfterBytes": 1376256,
+    "exportedAtUtc": "2026-01-01T00:00:00.000Z"
+  }
+}

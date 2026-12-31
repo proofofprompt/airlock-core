@@ -1,0 +1,54 @@
+{
+  "schema": "al9.model-package.v1",
+  "id": "M5-governance-lifecycle",
+  "name": "M5 · Governance Proposal Lifecycle",
+  "plainLanguageRule": "A governance proposal may execute only once, after voting closes with quorum met, and never after cancellation or expiration.",
+  "assumptions": [
+    "Single governance proposal with discrete phases: Pending, Voting, Queued, Executed, Cancelled, Expired.",
+    "Quorum threshold is 2 votes; voting closes deterministically into Queued (votes >= 2) or Expired (votes < 2).",
+    "Cancellation is permitted before execution (Pending, Voting, or Queued) and must permanently prevent execution.",
+    "Compiled to a freestanding zero-import WebAssembly module via pinned Blood v0.0.24 + wasi-sdk-35.0 (`al9-engine-v1`) and cross-checked against `models/reference-explorer.mjs`."
+  ],
+  "bounds": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64
+  },
+  "exclusions": [
+    "Excludes token-weighted voting power, vote delegation, flash-loan governance attacks, timelock delays, and on-chain CPI execution.",
+    "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode."
+  ],
+  "invariants": [
+    {
+      "id": "M5_NO_EXECUTE_CANCELLED",
+      "formula": "(!executed || (!cancelled && !expired && votes >= 2)) && execCount <= 1",
+      "description": "A governance proposal may execute only once, after voting closes with quorum met, and never after cancellation or expiration."
+    }
+  ],
+  "variants": {
+    "guarded": {
+      "expectedVerdict": "PASS",
+      "modelPath": "models/guarded.blood",
+      "evidenceBundlePath": "evidence/guarded.evidence.json",
+      "expectedDiscoveredStates": 12,
+      "expectedExaminedEdges": 13,
+      "expectedMaxStateDepth": 5
+    },
+    "teaching": {
+      "expectedVerdict": "FAIL",
+      "expectedViolatedInvariantId": "M5_NO_EXECUTE_CANCELLED",
+      "expectedWitnessActions": [
+        "open_voting",
+        "cast_vote",
+        "cast_vote",
+        "close_and_queue",
+        "cancel",
+        "execute"
+      ],
+      "modelPath": "models/teaching.blood",
+      "evidenceBundlePath": "evidence/teaching.evidence.json"
+    }
+  },
+  "regressionTestPath": "../test/m4-m7.test.mjs",
+  "nonAuditDisclosure": "Finite-model verification checks the declared finite-state Blood model under its explicit bounds and assumptions only; it does NOT audit, prove, or guarantee deployed Solana Rust/BPF smart-contract bytecode or off-model runtime behavior."
+}

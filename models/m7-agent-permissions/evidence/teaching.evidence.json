@@ -1,0 +1,279 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M7-agent-permissions",
+    "revision": "1.0.0",
+    "variant": "teaching",
+    "sourceSha256": "47701483c3d09c60bf7f09078343b51c8f9286d7a8bf99c8389fd231052ca391",
+    "assumptions": [
+      "Single autonomous agent session initialized with both read and privileged tool scopes enabled.",
+      "Agent may cache a privileged tool grant while privileged scope is active; session scope may be narrowed/revoked at any time before privileged execution.",
+      "Guarded runtime invalidates cached grants immediately upon scope narrowing and checks active scope on every privileged invocation."
+    ],
+    "initialState": {
+      "allowRead": true,
+      "allowPrivileged": true,
+      "cachedPrivilegedGrant": false,
+      "scopeRevoked": false,
+      "readActionExecuted": false,
+      "privilegedActionExecuted": false
+    },
+    "finiteDomains": [
+      {
+        "field": "allowRead",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": true,
+        "role": "Read tool scope enabled"
+      },
+      {
+        "field": "allowPrivileged",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": true,
+        "role": "Privileged tool scope enabled"
+      },
+      {
+        "field": "cachedPrivilegedGrant",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Cached privileged tool grant"
+      },
+      {
+        "field": "scopeRevoked",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether privileged scope has been revoked"
+      },
+      {
+        "field": "readActionExecuted",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether read tool was executed"
+      },
+      {
+        "field": "privilegedActionExecuted",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether privileged tool was executed"
+      }
+    ],
+    "invariants": [
+      {
+        "id": "M7_ACTIVE_SCOPE_ONLY",
+        "expression": "!privilegedActionExecuted || (allowPrivileged && !scopeRevoked)",
+        "description": "An autonomous agent may execute a privileged tool action only if the tool is in its active session allowlist and has not been revoked/narrowed."
+      }
+    ],
+    "actions": [
+      "cache_privileged_grant",
+      "narrow_revoke_privileged",
+      "exec_read_tool",
+      "exec_privileged_tool"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m7-teaching",
+    "wasmSha256": "f781000afb3c6d62564bcb93624c4a81aad4253d76afa5d3779ff148d829821f",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "FAIL",
+    "terminationReason": "VIOLATION_FOUND",
+    "discoveredStates": 14,
+    "examinedEdges": 18,
+    "maxStateDepth": 4,
+    "rawVerifyDepth": 3,
+    "violatedInvariantId": "M7_ACTIVE_SCOPE_ONLY",
+    "witnessDigest": "6b8698d86089eed92b25254dd88a21e3c790b64a2008c04029a56a194966034c"
+  },
+  "witness": {
+    "violatedInvariantId": "M7_ACTIVE_SCOPE_ONLY",
+    "stepCount": 3,
+    "initialState": {
+      "allowRead": true,
+      "allowPrivileged": true,
+      "cachedPrivilegedGrant": false,
+      "scopeRevoked": false,
+      "readActionExecuted": false,
+      "privilegedActionExecuted": false
+    },
+    "actions": [
+      "cache_privileged_grant",
+      "narrow_revoke_privileged",
+      "exec_privileged_tool"
+    ],
+    "states": [
+      {
+        "allowRead": true,
+        "allowPrivileged": true,
+        "cachedPrivilegedGrant": false,
+        "scopeRevoked": false,
+        "readActionExecuted": false,
+        "privilegedActionExecuted": false
+      },
+      {
+        "allowRead": true,
+        "allowPrivileged": true,
+        "cachedPrivilegedGrant": true,
+        "scopeRevoked": false,
+        "readActionExecuted": false,
+        "privilegedActionExecuted": false
+      },
+      {
+        "allowRead": true,
+        "allowPrivileged": false,
+        "cachedPrivilegedGrant": true,
+        "scopeRevoked": true,
+        "readActionExecuted": false,
+        "privilegedActionExecuted": false
+      },
+      {
+        "allowRead": true,
+        "allowPrivileged": false,
+        "cachedPrivilegedGrant": true,
+        "scopeRevoked": true,
+        "readActionExecuted": false,
+        "privilegedActionExecuted": true
+      }
+    ],
+    "steps": [
+      {
+        "index": 1,
+        "action": "cache_privileged_grant",
+        "resultingState": {
+          "allowRead": true,
+          "allowPrivileged": true,
+          "cachedPrivilegedGrant": true,
+          "scopeRevoked": false,
+          "readActionExecuted": false,
+          "privilegedActionExecuted": false
+        },
+        "fromState": {
+          "allowRead": true,
+          "allowPrivileged": true,
+          "cachedPrivilegedGrant": false,
+          "scopeRevoked": false,
+          "readActionExecuted": false,
+          "privilegedActionExecuted": false
+        },
+        "changedFields": [
+          {
+            "field": "cachedPrivilegedGrant",
+            "from": false,
+            "to": true
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "action": "narrow_revoke_privileged",
+        "resultingState": {
+          "allowRead": true,
+          "allowPrivileged": false,
+          "cachedPrivilegedGrant": true,
+          "scopeRevoked": true,
+          "readActionExecuted": false,
+          "privilegedActionExecuted": false
+        },
+        "fromState": {
+          "allowRead": true,
+          "allowPrivileged": true,
+          "cachedPrivilegedGrant": true,
+          "scopeRevoked": false,
+          "readActionExecuted": false,
+          "privilegedActionExecuted": false
+        },
+        "changedFields": [
+          {
+            "field": "allowPrivileged",
+            "from": true,
+            "to": false
+          },
+          {
+            "field": "scopeRevoked",
+            "from": false,
+            "to": true
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "action": "exec_privileged_tool",
+        "resultingState": {
+          "allowRead": true,
+          "allowPrivileged": false,
+          "cachedPrivilegedGrant": true,
+          "scopeRevoked": true,
+          "readActionExecuted": false,
+          "privilegedActionExecuted": true
+        },
+        "fromState": {
+          "allowRead": true,
+          "allowPrivileged": false,
+          "cachedPrivilegedGrant": true,
+          "scopeRevoked": true,
+          "readActionExecuted": false,
+          "privilegedActionExecuted": false
+        },
+        "changedFields": [
+          {
+            "field": "privilegedActionExecuted",
+            "from": false,
+            "to": true
+          }
+        ]
+      }
+    ]
+  },
+  "digests": {
+    "descriptorDigest": "f730151812f916c02071049c14d026106eb70a29a9ec279f739025614f5b2a42",
+    "buildDigest": "d151fe9ce2893b931049681e4f19d3ce09d660da71febb53de87c7db4a66c47d",
+    "witnessDigest": "6b8698d86089eed92b25254dd88a21e3c790b64a2008c04029a56a194966034c",
+    "reportDigest": "f2eba3a9a7282600459acffa76070139940343cac49185a27e085c9d38440517",
+    "bundleDigest": "f122717e3b49aebe63be0d5acb205d3b15c168516bf4397b3193dab6bf60965f"
+  },
+  "nonDeterministicObservation": {
+    "solveMs": 0.744,
+    "memoryAfterBytes": 1376256,
+    "exportedAtUtc": "2026-01-01T00:00:00.000Z"
+  }
+}

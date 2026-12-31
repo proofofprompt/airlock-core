@@ -359,20 +359,20 @@ test("tampered bundle digest, forged PASS verdict, altered witness state, and no
   }
 });
 
-test("airlock check --all exports all 8 curated models and every exported bundle replays cleanly", () => {
+test("airlock check --all exports all 16 curated models and every exported bundle replays cleanly", () => {
   const dir = makeTempDir();
   try {
     const outDir = join(dir, "all-evidence");
     const checkAllRes = runAirlock(["check", "--all", "--out", outDir, "--ci"]);
-    // 4 guarded (PASS) + 4 teaching (FAIL) => aggregate exit code 1
+    // 8 guarded (PASS) + 8 teaching (FAIL) => aggregate exit code 1
     assert.equal(checkAllRes.status, EXIT_CODES.FAIL);
     const checkAllJson = JSON.parse(checkAllRes.stdout);
-    assert.equal(checkAllJson.summary.total, 8);
-    assert.equal(checkAllJson.summary.pass, 4);
-    assert.equal(checkAllJson.summary.fail, 4);
+    assert.equal(checkAllJson.summary.total, 16);
+    assert.equal(checkAllJson.summary.pass, 8);
+    assert.equal(checkAllJson.summary.fail, 8);
     assert.equal(checkAllJson.summary.inconclusive, 0);
 
-    // Independently replay every single exported bundle (M0, M1, M2, M3 — both guarded and teaching!)
+    // Independently replay every single exported bundle (M0..M7 — both guarded and teaching!)
     for (const item of checkAllJson.results) {
       const replayRes = runAirlock([
         "replay",

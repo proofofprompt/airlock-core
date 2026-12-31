@@ -1,0 +1,138 @@
+// @model-id: M5-governance-lifecycle
+// @title: M5 · Governance Proposal Lifecycle (Guarded — PASS)
+// @variant: guarded
+// @domain: phase ∈ {Pending, Voting, Queued, Executed, Cancelled, Expired}, votes ∈ {0..2}, queued_flag ∈ {false, true}, cancelled ∈ {false, true}, expired ∈ {false, true}, executed ∈ {false, true}, exec_count ∈ {0..2}
+// @assumption: Single governance proposal with quorum threshold 2; cancellation clears queued_flag and transitions to terminal Cancelled state.
+// @exclusion: Excludes token-weighted voting power, vote delegation, flash-loan governance attacks, timelock delays, and on-chain CPI execution.
+// @invariant: M5_NO_EXECUTE_CANCELLED :: (!executed || (!cancelled && !expired && votes >= 2)) && exec_count <= 1
+// @actions: open_voting, cast_vote, close_and_queue, cancel, expire_queued, execute
+namespace m5_governance_lifecycle_guarded;
+
+@derive(Eq, Hash, Copy, Show)
+pub enum ProposalPhase {
+    Pending,
+    Voting,
+    Queued,
+    Executed,
+    Cancelled,
+    Expired,
+}
+
+@derive(Eq, Hash, Copy, Show)
+pub struct GovernanceState {
+    pub phase: ProposalPhase,
+    pub votes: u8,
+    pub queued_flag: bool,
+    pub cancelled: bool,
+    pub expired: bool,
+    pub executed: bool,
+    pub exec_count: u8,
+}
+
+@derive(Eq, Copy, Show)
+pub enum GovernanceAction {
+    OpenVoting,
+    CastVote,
+    CloseAndQueue,
+    Cancel,
+    ExpireQueued,
+    Execute,
+}
+
+@derive(Copy)
+pub struct GovernanceModel {
+    pub guarded: bool,
+}
+
+fn action_label(a: GovernanceAction) -> str {
+    match a {
+        .OpenVoting => "open_voting",
+        .CastVote => "cast_vote",
+        .CloseAndQueue => "close_and_queue",
+        .Cancel => "cancel",
+        .ExpireQueued => "expire_queued",
+        .Execute => "execute",
+    }
+}
+
+fn step_governance(m: GovernanceModel, s: GovernanceState, a: GovernanceAction) -> Option<GovernanceState> {
+    match a {
+        .OpenVoting => {
+            if s.phase != .Pending { return Option.None }
+            Option.Some(GovernanceState { phase: .Voting, ..s })
+        }
+        .CastVote => {
+            if s.phase != .Voting || s.votes >= 2u8 { return Option.None }
+            Option.Some(GovernanceState { votes: s.votes + 1u8, ..s })
+        }
+        .CloseAndQueue => {
+            if s.phase != .Voting { return Option.None }
+            if s.votes >= 2u8 {
+                Option.Some(GovernanceState { phase: .Queued, queued_flag: true, ..s })
+            } else {
+                Option.Some(GovernanceState { phase: .Expired, expired: true, queued_flag: false, ..s })
+            }
+        }
+        .Cancel => {
+            if s.phase != .Pending && s.phase != .Voting && s.phase != .Queued { return Option.None }
+            let next_queued: bool = if m.guarded { false } else { s.queued_flag }
+            Option.Some(GovernanceState { phase: .Cancelled, cancelled: true, queued_flag: next_queued, ..s })
+        }
+        .ExpireQueued => {
+            if s.phase != .Queued { return Option.None }
+            Option.Some(GovernanceState { phase: .Expired, expired: true, queued_flag: false, ..s })
+        }
+        .Execute => {
+            let can_exec: bool = if m.guarded {
+                s.phase == .Queued && s.queued_flag && !s.cancelled && !s.expired && s.exec_count == 0u8
+            } else {
+                s.queued_flag && !s.expired && s.exec_count == 0u8
+            }
+            if !can_exec { return Option.None }
+            Option.Some(GovernanceState {
+                phase: .Executed,
+                executed: true,
+                queued_flag: false,
+                exec_count: s.exec_count + 1u8,
+                ..s
+            })
+        }
+    }
+}
+
+impl verify.Named<GovernanceAction> for GovernanceModel {
+    fn action_name(_m: GovernanceModel, a: GovernanceAction) -> str { action_label(a) }
+}
+
+impl verify.Model<GovernanceState, GovernanceAction> for GovernanceModel {
+    fn init(_m: GovernanceModel, mut out: Vec<GovernanceState>) {
+        out.push(GovernanceState {
+            phase: .Pending,
+            votes: 0u8,
+            queued_flag: false,
+            cancelled: false,
+            expired: false,
+            executed: false,
+            exec_count: 0u8,
+        })
+    }
+
+    fn actions(m: GovernanceModel, s: GovernanceState, mut out: Vec<GovernanceAction>) {
+        if step_governance(m, s, .OpenVoting) is .Some { out.push(.OpenVoting) }
+        if step_governance(m, s, .CastVote) is .Some { out.push(.CastVote) }
+        if step_governance(m, s, .CloseAndQueue) is .Some { out.push(.CloseAndQueue) }
+        if step_governance(m, s, .Cancel) is .Some { out.push(.Cancel) }
+        if step_governance(m, s, .ExpireQueued) is .Some { out.push(.ExpireQueued) }
+        if step_governance(m, s, .Execute) is .Some { out.push(.Execute) }
+    }
+
+    fn step(m: GovernanceModel, s: GovernanceState, a: GovernanceAction) -> Option<GovernanceState> {
+        step_governance(m, s, a)
+    }
+
+    fn check(_m: GovernanceModel, s: GovernanceState, mut broken: Vec<verify.FailureId>) {
+        if s.exec_count > 1u8 || (s.executed && (s.cancelled || s.expired || s.votes < 2u8)) {
+            broken.push(verify.FailureId.invariant("governance_lifecycle_breach", verify.FailureKind.Custom("M5_NO_EXECUTE_CANCELLED")))
+        }
+    }
+}

@@ -1,0 +1,131 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M6-revision-deployment-approval",
+    "revision": "1.0.0",
+    "variant": "guarded",
+    "sourceSha256": "0f4c449bb346185f40fc609318e5a0bd6b42924de6bb0d0bdc7e7e41c7581a37",
+    "assumptions": [
+      "Single deployment pipeline staging monotonic revisions 1 and 2, with at most one production deployment.",
+      "Approval actions bind an approval record to the currently staged revision.",
+      "Staging a new revision (edit_to_rev2) must invalidate any approval granted for a previous revision."
+    ],
+    "initialState": {
+      "stagedRevision": 1,
+      "approved": false,
+      "approvedRevision": null,
+      "deployed": false,
+      "deployedRevision": null
+    },
+    "finiteDomains": [
+      {
+        "field": "stagedRevision",
+        "type": "int",
+        "domain": [
+          1,
+          2
+        ],
+        "initial": 1,
+        "role": "Currently staged revision"
+      },
+      {
+        "field": "approved",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether an approval is active"
+      },
+      {
+        "field": "approvedRevision",
+        "type": "int|null",
+        "domain": [
+          null,
+          1,
+          2
+        ],
+        "initial": null,
+        "role": "Revision bound to the approval"
+      },
+      {
+        "field": "deployed",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether production deployment occurred"
+      },
+      {
+        "field": "deployedRevision",
+        "type": "int|null",
+        "domain": [
+          null,
+          1,
+          2
+        ],
+        "initial": null,
+        "role": "Revision deployed to production"
+      }
+    ],
+    "invariants": [
+      {
+        "id": "M6_REVISION_BOUND_APPROVAL",
+        "expression": "!deployed || (approved && deployedRevision == approvedRevision)",
+        "description": "Production deployment of revision R requires an active approval bound specifically to revision R; editing/staging a new revision invalidates prior approvals."
+      }
+    ],
+    "actions": [
+      "approve_rev1",
+      "approve_rev2",
+      "edit_to_rev2",
+      "deploy"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m6-guarded",
+    "wasmSha256": "ef638e036234870727d72dfb90f613aff5c1aa4d28d67a8c412efc0e968d503f",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "PASS",
+    "terminationReason": "EXHAUSTED",
+    "discoveredStates": 6,
+    "examinedEdges": 6,
+    "maxStateDepth": 3,
+    "rawVerifyDepth": 3,
+    "witnessDigest": null
+  },
+  "witness": null,
+  "digests": {
+    "descriptorDigest": "fdeb7d620e40ef6a8dfa8145018e7ff92b2fa3303f5026f22610a7dd559b3922",
+    "buildDigest": "387dfae318c6879e73a1414e1a76da01f6a71e71f81a5412ca5d7b94905d13bc",
+    "witnessDigest": null,
+    "reportDigest": "6cae8b34a7f585666666b4a2ad3497fbccb585e8d2d9e58426922fdc7e71912c",
+    "bundleDigest": "725bb0bd599a4cac377e30e69ebadcc36291f4285a822ce5b886aab4fe181c91"
+  },
+  "nonDeterministicObservation": {
+    "solveMs": 0.508,
+    "memoryAfterBytes": 1376256,
+    "exportedAtUtc": "2026-01-01T00:00:00.000Z"
+  }
+}

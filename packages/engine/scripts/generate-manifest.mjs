@@ -118,6 +118,102 @@ const MODEL_SPECS = [
       "blood/m3_teaching/m3_teaching.blood",
     ],
   },
+  {
+    key: "m4-guarded",
+    shortId: "M4",
+    variant: "guarded",
+    wasmRelPath: "dist/models/m4-guarded.wasm",
+    sourceFiles: [
+      "blood/common/json_util.blood",
+      "blood/common/bounded_bfs.blood",
+      "blood/m4_core/m4_core.blood",
+      "blood/m4_guarded/m4_guarded.blood",
+    ],
+  },
+  {
+    key: "m4-teaching",
+    shortId: "M4",
+    variant: "teaching",
+    wasmRelPath: "dist/models/m4-teaching.wasm",
+    sourceFiles: [
+      "blood/common/json_util.blood",
+      "blood/common/bounded_bfs.blood",
+      "blood/m4_core/m4_core.blood",
+      "blood/m4_teaching/m4_teaching.blood",
+    ],
+  },
+  {
+    key: "m5-guarded",
+    shortId: "M5",
+    variant: "guarded",
+    wasmRelPath: "dist/models/m5-guarded.wasm",
+    sourceFiles: [
+      "blood/common/json_util.blood",
+      "blood/common/bounded_bfs.blood",
+      "blood/m5_core/m5_core.blood",
+      "blood/m5_guarded/m5_guarded.blood",
+    ],
+  },
+  {
+    key: "m5-teaching",
+    shortId: "M5",
+    variant: "teaching",
+    wasmRelPath: "dist/models/m5-teaching.wasm",
+    sourceFiles: [
+      "blood/common/json_util.blood",
+      "blood/common/bounded_bfs.blood",
+      "blood/m5_core/m5_core.blood",
+      "blood/m5_teaching/m5_teaching.blood",
+    ],
+  },
+  {
+    key: "m6-guarded",
+    shortId: "M6",
+    variant: "guarded",
+    wasmRelPath: "dist/models/m6-guarded.wasm",
+    sourceFiles: [
+      "blood/common/json_util.blood",
+      "blood/common/bounded_bfs.blood",
+      "blood/m6_core/m6_core.blood",
+      "blood/m6_guarded/m6_guarded.blood",
+    ],
+  },
+  {
+    key: "m6-teaching",
+    shortId: "M6",
+    variant: "teaching",
+    wasmRelPath: "dist/models/m6-teaching.wasm",
+    sourceFiles: [
+      "blood/common/json_util.blood",
+      "blood/common/bounded_bfs.blood",
+      "blood/m6_core/m6_core.blood",
+      "blood/m6_teaching/m6_teaching.blood",
+    ],
+  },
+  {
+    key: "m7-guarded",
+    shortId: "M7",
+    variant: "guarded",
+    wasmRelPath: "dist/models/m7-guarded.wasm",
+    sourceFiles: [
+      "blood/common/json_util.blood",
+      "blood/common/bounded_bfs.blood",
+      "blood/m7_core/m7_core.blood",
+      "blood/m7_guarded/m7_guarded.blood",
+    ],
+  },
+  {
+    key: "m7-teaching",
+    shortId: "M7",
+    variant: "teaching",
+    wasmRelPath: "dist/models/m7-teaching.wasm",
+    sourceFiles: [
+      "blood/common/json_util.blood",
+      "blood/common/bounded_bfs.blood",
+      "blood/m7_core/m7_core.blood",
+      "blood/m7_teaching/m7_teaching.blood",
+    ],
+  },
 ];
 
 function sha256Buf(buf) {

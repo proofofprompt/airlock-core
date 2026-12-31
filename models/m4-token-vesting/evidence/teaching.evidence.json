@@ -1,0 +1,263 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M4-token-vesting",
+    "revision": "1.0.0",
+    "variant": "teaching",
+    "sourceSha256": "d660523d87c7113d83150c505eb5287f1817c1a844307bca09c46265767c19aa",
+    "assumptions": [
+      "Discrete monotonic slot horizon 0..3 with cliff at slot 1 and linear vesting schedule (slot 0 -> 0, slot 1 -> 1, slot 2 -> 2, slot 3 -> 3 tokens).",
+      "Single beneficiary and single revocable vesting schedule with unit-sized claims.",
+      "At most one revocation event; in the guarded model revocation freezes the claimable ceiling at vestedAt(slot)."
+    ],
+    "initialState": {
+      "slot": 0,
+      "claimed": 0,
+      "revoked": false,
+      "vestedAtRevocation": null,
+      "claimedBeforeCliff": false
+    },
+    "finiteDomains": [
+      {
+        "field": "slot",
+        "type": "int",
+        "domain": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "initial": 0,
+        "role": "Discrete monotonic slot clock with cliff at slot 1"
+      },
+      {
+        "field": "claimed",
+        "type": "int",
+        "domain": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "initial": 0,
+        "role": "Cumulative claimed token units"
+      },
+      {
+        "field": "revoked",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether the vesting schedule has been revoked"
+      },
+      {
+        "field": "vestedAtRevocation",
+        "type": "int|null",
+        "domain": [
+          null,
+          0,
+          1,
+          2,
+          3
+        ],
+        "initial": null,
+        "role": "Frozen vested entitlement recorded at revocation slot"
+      },
+      {
+        "field": "claimedBeforeCliff",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Sticky latch indicating any claim before cliff slot 1"
+      }
+    ],
+    "invariants": [
+      {
+        "id": "M4_VESTING_CAP",
+        "expression": "!claimedBeforeCliff && claimed <= (revoked ? vestedAtRevocation : vestedAt(slot))",
+        "description": "Beneficiary cannot claim tokens before cliff slot (slot 1) and cumulative claimed tokens must never exceed vested entitlement after revocation."
+      }
+    ],
+    "actions": [
+      "revoke",
+      "tick",
+      "claim_one"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m4-teaching",
+    "wasmSha256": "b800acfc7e824611def0ec0d56e7c7d5ff81d6f2b7e104c6bd7e8590d24a5214",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "FAIL",
+    "terminationReason": "VIOLATION_FOUND",
+    "discoveredStates": 16,
+    "examinedEdges": 17,
+    "maxStateDepth": 4,
+    "rawVerifyDepth": 3,
+    "violatedInvariantId": "M4_VESTING_CAP",
+    "witnessDigest": "c5979dd8513b508e768aa71cfd49a155043e5f2bdb13b9b46bfce2412256c1ec"
+  },
+  "witness": {
+    "violatedInvariantId": "M4_VESTING_CAP",
+    "stepCount": 3,
+    "initialState": {
+      "slot": 0,
+      "claimed": 0,
+      "revoked": false,
+      "vestedAtRevocation": null,
+      "claimedBeforeCliff": false
+    },
+    "actions": [
+      "revoke",
+      "tick",
+      "claim_one"
+    ],
+    "states": [
+      {
+        "slot": 0,
+        "claimed": 0,
+        "revoked": false,
+        "vestedAtRevocation": null,
+        "claimedBeforeCliff": false
+      },
+      {
+        "slot": 0,
+        "claimed": 0,
+        "revoked": true,
+        "vestedAtRevocation": 0,
+        "claimedBeforeCliff": false
+      },
+      {
+        "slot": 1,
+        "claimed": 0,
+        "revoked": true,
+        "vestedAtRevocation": 0,
+        "claimedBeforeCliff": false
+      },
+      {
+        "slot": 1,
+        "claimed": 1,
+        "revoked": true,
+        "vestedAtRevocation": 0,
+        "claimedBeforeCliff": false
+      }
+    ],
+    "steps": [
+      {
+        "index": 1,
+        "action": "revoke",
+        "resultingState": {
+          "slot": 0,
+          "claimed": 0,
+          "revoked": true,
+          "vestedAtRevocation": 0,
+          "claimedBeforeCliff": false
+        },
+        "fromState": {
+          "slot": 0,
+          "claimed": 0,
+          "revoked": false,
+          "vestedAtRevocation": null,
+          "claimedBeforeCliff": false
+        },
+        "changedFields": [
+          {
+            "field": "revoked",
+            "from": false,
+            "to": true
+          },
+          {
+            "field": "vestedAtRevocation",
+            "from": null,
+            "to": 0
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "action": "tick",
+        "resultingState": {
+          "slot": 1,
+          "claimed": 0,
+          "revoked": true,
+          "vestedAtRevocation": 0,
+          "claimedBeforeCliff": false
+        },
+        "fromState": {
+          "slot": 0,
+          "claimed": 0,
+          "revoked": true,
+          "vestedAtRevocation": 0,
+          "claimedBeforeCliff": false
+        },
+        "changedFields": [
+          {
+            "field": "slot",
+            "from": 0,
+            "to": 1
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "action": "claim_one",
+        "resultingState": {
+          "slot": 1,
+          "claimed": 1,
+          "revoked": true,
+          "vestedAtRevocation": 0,
+          "claimedBeforeCliff": false
+        },
+        "fromState": {
+          "slot": 1,
+          "claimed": 0,
+          "revoked": true,
+          "vestedAtRevocation": 0,
+          "claimedBeforeCliff": false
+        },
+        "changedFields": [
+          {
+            "field": "claimed",
+            "from": 0,
+            "to": 1
+          }
+        ]
+      }
+    ]
+  },
+  "digests": {
+    "descriptorDigest": "9c116c1a977d9d92bea93d65596151e7ea3eed0138b601501bf8eacadf0f8d3f",
+    "buildDigest": "a9051333d73b08018ff29f8ae847e22fe7aaf852ca4eae457ac2d3243e592178",
+    "witnessDigest": "c5979dd8513b508e768aa71cfd49a155043e5f2bdb13b9b46bfce2412256c1ec",
+    "reportDigest": "375e218acaae927f91019751cecada61f977f6c4896c38b54d9ecc65ac7b2264",
+    "bundleDigest": "22f5f1dbbc80d341ad98db1d09540f4b7c8404aefbebb6b9fb94bd3169db71f3"
+  },
+  "nonDeterministicObservation": {
+    "solveMs": 0.873,
+    "memoryAfterBytes": 1376256,
+    "exportedAtUtc": "2026-01-01T00:00:00.000Z"
+  }
+}

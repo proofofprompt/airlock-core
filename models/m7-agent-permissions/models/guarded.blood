@@ -1,0 +1,109 @@
+// @model-id: M7-agent-permissions
+// @title: M7 · Autonomous Agent Permissions (Guarded — PASS)
+// @variant: guarded
+// @domain: allow_read, allow_privileged, cached_privileged_grant, scope_revoked, read_action_executed, privileged_action_executed ∈ {false, true}
+// @assumption: Single agent session starting with read and privileged scopes enabled; narrowing privileged scope immediately invalidates cached grants.
+// @exclusion: Excludes OS-level sandboxing, prompt-injection detection, network egress filtering, and multi-agent delegation chains.
+// @invariant: M7_ACTIVE_SCOPE_ONLY :: !privileged_action_executed || (allow_privileged && !scope_revoked)
+// @actions: cache_privileged_grant, narrow_revoke_privileged, exec_read_tool, exec_privileged_tool
+namespace m7_agent_permissions_guarded;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct AgentPermissionState {
+    pub allow_read: bool,
+    pub allow_privileged: bool,
+    pub cached_privileged_grant: bool,
+    pub scope_revoked: bool,
+    pub read_action_executed: bool,
+    pub privileged_action_executed: bool,
+}
+
+@derive(Eq, Copy, Show)
+pub enum AgentPermissionAction {
+    CachePrivilegedGrant,
+    NarrowRevokePrivileged,
+    ExecReadTool,
+    ExecPrivilegedTool,
+}
+
+@derive(Copy)
+pub struct AgentPermissionModel {
+    pub guarded: bool,
+}
+
+fn action_label(a: AgentPermissionAction) -> str {
+    match a {
+        .CachePrivilegedGrant => "cache_privileged_grant",
+        .NarrowRevokePrivileged => "narrow_revoke_privileged",
+        .ExecReadTool => "exec_read_tool",
+        .ExecPrivilegedTool => "exec_privileged_tool",
+    }
+}
+
+fn step_agent(m: AgentPermissionModel, s: AgentPermissionState, a: AgentPermissionAction) -> Option<AgentPermissionState> {
+    match a {
+        .CachePrivilegedGrant => {
+            if s.privileged_action_executed || !s.allow_privileged || s.cached_privileged_grant {
+                return Option.None
+            }
+            Option.Some(AgentPermissionState { cached_privileged_grant: true, ..s })
+        }
+        .NarrowRevokePrivileged => {
+            if s.privileged_action_executed || !s.allow_privileged { return Option.None }
+            let next_cached: bool = if m.guarded { false } else { s.cached_privileged_grant }
+            Option.Some(AgentPermissionState {
+                allow_privileged: false,
+                scope_revoked: true,
+                cached_privileged_grant: next_cached,
+                ..s
+            })
+        }
+        .ExecReadTool => {
+            if !s.allow_read || s.read_action_executed { return Option.None }
+            Option.Some(AgentPermissionState { read_action_executed: true, ..s })
+        }
+        .ExecPrivilegedTool => {
+            let can_exec: bool = if m.guarded {
+                !s.privileged_action_executed && s.allow_privileged && !s.scope_revoked
+            } else {
+                !s.privileged_action_executed && (s.allow_privileged || s.cached_privileged_grant)
+            }
+            if !can_exec { return Option.None }
+            Option.Some(AgentPermissionState { privileged_action_executed: true, ..s })
+        }
+    }
+}
+
+impl verify.Named<AgentPermissionAction> for AgentPermissionModel {
+    fn action_name(_m: AgentPermissionModel, a: AgentPermissionAction) -> str { action_label(a) }
+}
+
+impl verify.Model<AgentPermissionState, AgentPermissionAction> for AgentPermissionModel {
+    fn init(_m: AgentPermissionModel, mut out: Vec<AgentPermissionState>) {
+        out.push(AgentPermissionState {
+            allow_read: true,
+            allow_privileged: true,
+            cached_privileged_grant: false,
+            scope_revoked: false,
+            read_action_executed: false,
+            privileged_action_executed: false,
+        })
+    }
+
+    fn actions(m: AgentPermissionModel, s: AgentPermissionState, mut out: Vec<AgentPermissionAction>) {
+        if step_agent(m, s, .CachePrivilegedGrant) is .Some { out.push(.CachePrivilegedGrant) }
+        if step_agent(m, s, .NarrowRevokePrivileged) is .Some { out.push(.NarrowRevokePrivileged) }
+        if step_agent(m, s, .ExecReadTool) is .Some { out.push(.ExecReadTool) }
+        if step_agent(m, s, .ExecPrivilegedTool) is .Some { out.push(.ExecPrivilegedTool) }
+    }
+
+    fn step(m: AgentPermissionModel, s: AgentPermissionState, a: AgentPermissionAction) -> Option<AgentPermissionState> {
+        step_agent(m, s, a)
+    }
+
+    fn check(_m: AgentPermissionModel, s: AgentPermissionState, mut broken: Vec<verify.FailureId>) {
+        if s.privileged_action_executed && (!s.allow_privileged || s.scope_revoked) {
+            broken.push(verify.FailureId.invariant("stale_agent_grant_breach", verify.FailureKind.Custom("M7_ACTIVE_SCOPE_ONLY")))
+        }
+    }
+}

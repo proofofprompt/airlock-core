@@ -1638,7 +1638,1456 @@
         "maxBytes": 67108864
       },
       "descriptorDigest": "049ac26157fa81b3f7834cd560b91199d898dc63253f46b88c42c4c046ec36f4"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m4-guarded",
+      "modelId": "M4-token-vesting",
+      "shortId": "M4",
+      "title": "M4 · Token Vesting",
+      "variant": "guarded",
+      "description": "Token vesting schedule model (guarded). Enforces the cliff at slot 1 and freezes cumulative claimable entitlement at vestedAtRevocation upon revocation.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 320,
+      "initialState": {
+        "slot": 0,
+        "claimed": 0,
+        "revoked": false,
+        "vestedAtRevocation": null,
+        "claimedBeforeCliff": false
+      },
+      "finiteDomains": [
+        {
+          "field": "slot",
+          "type": "int",
+          "domain": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "initial": 0,
+          "role": "Discrete monotonic slot clock with cliff at slot 1"
+        },
+        {
+          "field": "claimed",
+          "type": "int",
+          "domain": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "initial": 0,
+          "role": "Cumulative claimed token units"
+        },
+        {
+          "field": "revoked",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether the vesting schedule has been revoked"
+        },
+        {
+          "field": "vestedAtRevocation",
+          "type": "int|null",
+          "domain": [
+            null,
+            0,
+            1,
+            2,
+            3
+          ],
+          "initial": null,
+          "role": "Frozen vested entitlement recorded at revocation slot"
+        },
+        {
+          "field": "claimedBeforeCliff",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Sticky latch indicating any claim before cliff slot 1"
+        }
+      ],
+      "actionOrder": [
+        "revoke",
+        "tick",
+        "claim_one"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "revoke",
+          "guard": "!revoked",
+          "effect": "revoked = true, vestedAtRevocation = vestedAt(slot)"
+        },
+        {
+          "id": 1,
+          "action": "tick",
+          "guard": "slot < 3",
+          "effect": "slot += 1"
+        },
+        {
+          "id": 2,
+          "action": "claim_one",
+          "guard": "slot >= 1 && claimed < (revoked ? vestedAtRevocation : vestedAt(slot))",
+          "effect": "claimed += 1"
+        }
+      ],
+      "assumptions": [
+        "Discrete monotonic slot horizon 0..3 with cliff at slot 1 and linear vesting schedule (slot 0 -> 0, slot 1 -> 1, slot 2 -> 2, slot 3 -> 3 tokens).",
+        "Single beneficiary and single revocable vesting schedule with unit-sized claims.",
+        "At most one revocation event; in the guarded model revocation freezes the claimable ceiling at vestedAt(slot)."
+      ],
+      "invariants": [
+        {
+          "id": "M4_VESTING_CAP",
+          "formula": "!claimedBeforeCliff && claimed <= (revoked ? vestedAtRevocation : vestedAt(slot))",
+          "description": "Beneficiary cannot claim tokens before cliff slot (slot 1) and cumulative claimed tokens must never exceed vested entitlement after revocation."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "PASS",
+        "discoveredStates": 30,
+        "examinedEdges": 42,
+        "maxStateDepth": 7,
+        "summary": "Exhaustive PASS over 30 reachable states and 42 directed edges at max depth 7."
+      },
+      "knownLimitations": [
+        "Excludes SPL token accounts, PDA derivation, clock sysvar drift, CPI side effects, and arbitrary u64 arithmetic widths.",
+        "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m4_core/m4_core.blood",
+        "blood/m4_guarded/m4_guarded.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m4_core/m4_core.blood": "0f077f912a60580cd7b2f193aade65525e7507d461c2be6fccc09896c8ea22c0",
+        "blood/m4_guarded/m4_guarded.blood": "e744985569f355c2a06d0a177512144f1766ec5e7af713c51ef1641094cc2775"
+      },
+      "sourceBundleSha256": "376caa2ab5787116f32b0e269af5abe852061cdbd88afd2a9e82b953bdd3872e",
+      "wasmPath": "dist/models/m4-guarded.wasm",
+      "wasmBytes": 67420,
+      "wasmGzipBytes": 26103,
+      "wasmSha256": "42d192f2a845f8fa0f6fb98178d17c5f092980d4be86e3f4be72f6208bb9ccb3",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "7b37774a9d4acd54f5bbd3c54ca4743308d1644eed8e2ebac0f18bff7e87e3a6"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m4-teaching",
+      "modelId": "M4-token-vesting",
+      "shortId": "M4",
+      "title": "M4 · Token Vesting",
+      "variant": "teaching",
+      "description": "Token vesting schedule teaching model (unguarded). Ignores revocation when checking claim eligibility, allowing post-revocation claims via revoke -> tick -> claim_one.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 320,
+      "initialState": {
+        "slot": 0,
+        "claimed": 0,
+        "revoked": false,
+        "vestedAtRevocation": null,
+        "claimedBeforeCliff": false
+      },
+      "finiteDomains": [
+        {
+          "field": "slot",
+          "type": "int",
+          "domain": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "initial": 0,
+          "role": "Discrete monotonic slot clock with cliff at slot 1"
+        },
+        {
+          "field": "claimed",
+          "type": "int",
+          "domain": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "initial": 0,
+          "role": "Cumulative claimed token units"
+        },
+        {
+          "field": "revoked",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether the vesting schedule has been revoked"
+        },
+        {
+          "field": "vestedAtRevocation",
+          "type": "int|null",
+          "domain": [
+            null,
+            0,
+            1,
+            2,
+            3
+          ],
+          "initial": null,
+          "role": "Frozen vested entitlement recorded at revocation slot"
+        },
+        {
+          "field": "claimedBeforeCliff",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Sticky latch indicating any claim before cliff slot 1"
+        }
+      ],
+      "actionOrder": [
+        "revoke",
+        "tick",
+        "claim_one"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "revoke",
+          "guard": "!revoked",
+          "effect": "revoked = true, vestedAtRevocation = vestedAt(slot)"
+        },
+        {
+          "id": 1,
+          "action": "tick",
+          "guard": "slot < 3",
+          "effect": "slot += 1"
+        },
+        {
+          "id": 2,
+          "action": "claim_one",
+          "guard": "slot >= 1 && claimed < vestedAt(slot) (revocation cap omitted)",
+          "effect": "claimed += 1"
+        }
+      ],
+      "assumptions": [
+        "Discrete monotonic slot horizon 0..3 with cliff at slot 1 and linear vesting schedule (slot 0 -> 0, slot 1 -> 1, slot 2 -> 2, slot 3 -> 3 tokens).",
+        "Single beneficiary and single revocable vesting schedule with unit-sized claims.",
+        "At most one revocation event; in the guarded model revocation freezes the claimable ceiling at vestedAt(slot)."
+      ],
+      "invariants": [
+        {
+          "id": "M4_VESTING_CAP",
+          "formula": "!claimedBeforeCliff && claimed <= (revoked ? vestedAtRevocation : vestedAt(slot))",
+          "description": "Beneficiary cannot claim tokens before cliff slot (slot 1) and cumulative claimed tokens must never exceed vested entitlement after revocation."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "FAIL",
+        "violatedInvariantId": "M4_VESTING_CAP",
+        "witnessStepCount": 3,
+        "witnessActions": [
+          "revoke",
+          "tick",
+          "claim_one"
+        ],
+        "summary": "FAIL at depth 3 via revoke -> tick -> claim_one violating M4_VESTING_CAP."
+      },
+      "knownLimitations": [
+        "Excludes SPL token accounts, PDA derivation, clock sysvar drift, CPI side effects, and arbitrary u64 arithmetic widths.",
+        "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m4_core/m4_core.blood",
+        "blood/m4_teaching/m4_teaching.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m4_core/m4_core.blood": "0f077f912a60580cd7b2f193aade65525e7507d461c2be6fccc09896c8ea22c0",
+        "blood/m4_teaching/m4_teaching.blood": "d863c9eadac97f860615f6cca80954cd437dfddedf44f8bc8471c3d0f27827c3"
+      },
+      "sourceBundleSha256": "d660523d87c7113d83150c505eb5287f1817c1a844307bca09c46265767c19aa",
+      "wasmPath": "dist/models/m4-teaching.wasm",
+      "wasmBytes": 67420,
+      "wasmGzipBytes": 26102,
+      "wasmSha256": "b800acfc7e824611def0ec0d56e7c7d5ff81d6f2b7e104c6bd7e8590d24a5214",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "f2e66b2d1cb41aca570f55c701408d08c81d697b7874b74ac7224a83939080dd"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m5-guarded",
+      "modelId": "M5-governance-lifecycle",
+      "shortId": "M5",
+      "title": "M5 · Governance Proposal Lifecycle",
+      "variant": "guarded",
+      "description": "Governance proposal lifecycle model (guarded). Cancellation clears queuedFlag and execution requires Queued phase with !cancelled && !expired && execCount == 0.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 864,
+      "initialState": {
+        "phase": "Pending",
+        "votes": 0,
+        "queuedFlag": false,
+        "cancelled": false,
+        "expired": false,
+        "executed": false,
+        "execCount": 0
+      },
+      "finiteDomains": [
+        {
+          "field": "phase",
+          "type": "enum",
+          "domain": [
+            "Pending",
+            "Voting",
+            "Queued",
+            "Executed",
+            "Cancelled",
+            "Expired"
+          ],
+          "initial": "Pending",
+          "role": "Current lifecycle phase of the proposal"
+        },
+        {
+          "field": "votes",
+          "type": "int",
+          "domain": [
+            0,
+            1,
+            2
+          ],
+          "initial": 0,
+          "role": "Accumulated votes (quorum = 2)"
+        },
+        {
+          "field": "queuedFlag",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Queued execution flag"
+        },
+        {
+          "field": "cancelled",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether the proposal has been cancelled"
+        },
+        {
+          "field": "expired",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether the proposal has expired"
+        },
+        {
+          "field": "executed",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether the proposal has been executed"
+        },
+        {
+          "field": "execCount",
+          "type": "int",
+          "domain": [
+            0,
+            1,
+            2
+          ],
+          "initial": 0,
+          "role": "Number of times executed"
+        }
+      ],
+      "actionOrder": [
+        "open_voting",
+        "cast_vote",
+        "close_and_queue",
+        "cancel",
+        "expire_queued",
+        "execute"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "open_voting",
+          "guard": "phase == Pending",
+          "effect": "phase = Voting"
+        },
+        {
+          "id": 1,
+          "action": "cast_vote",
+          "guard": "phase == Voting && votes < 2",
+          "effect": "votes += 1"
+        },
+        {
+          "id": 2,
+          "action": "close_and_queue",
+          "guard": "phase == Voting",
+          "effect": "votes >= 2 ? (phase = Queued, queuedFlag = true) : (phase = Expired, expired = true)"
+        },
+        {
+          "id": 3,
+          "action": "cancel",
+          "guard": "phase in {Pending, Voting, Queued}",
+          "effect": "phase = Cancelled, cancelled = true, queuedFlag = false"
+        },
+        {
+          "id": 4,
+          "action": "expire_queued",
+          "guard": "phase == Queued",
+          "effect": "phase = Expired, expired = true, queuedFlag = false"
+        },
+        {
+          "id": 5,
+          "action": "execute",
+          "guard": "phase == Queued && queuedFlag && !cancelled && !expired && execCount == 0",
+          "effect": "phase = Executed, executed = true, queuedFlag = false, execCount += 1"
+        }
+      ],
+      "assumptions": [
+        "Single governance proposal with discrete phases: Pending, Voting, Queued, Executed, Cancelled, Expired.",
+        "Quorum threshold is 2 votes; voting closes deterministically into Queued (votes >= 2) or Expired (votes < 2).",
+        "Cancellation is permitted before execution (Pending, Voting, or Queued) and must permanently prevent execution."
+      ],
+      "invariants": [
+        {
+          "id": "M5_NO_EXECUTE_CANCELLED",
+          "formula": "(!executed || (!cancelled && !expired && votes >= 2)) && execCount <= 1",
+          "description": "A governance proposal may execute only once, after voting closes with quorum met, and never after cancellation or expiration."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "PASS",
+        "discoveredStates": 12,
+        "examinedEdges": 13,
+        "maxStateDepth": 5,
+        "summary": "Exhaustive PASS over 12 reachable states and 13 directed edges at max depth 5."
+      },
+      "knownLimitations": [
+        "Excludes token-weighted voting power, vote delegation, flash-loan governance attacks, timelock delays, and on-chain CPI execution.",
+        "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m5_core/m5_core.blood",
+        "blood/m5_guarded/m5_guarded.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m5_core/m5_core.blood": "8a02b23df70baff32d276b765e27fa2290de6796281d123823d6d074ca55fabf",
+        "blood/m5_guarded/m5_guarded.blood": "dc4fe157f3381d01677af47dd1a9dcd4ead1b19a4f940230b1239f01d390120e"
+      },
+      "sourceBundleSha256": "1959e8b746f6ac04f708a3150a2dbf58fd6df62236899584aa40a061cbbfeb62",
+      "wasmPath": "dist/models/m5-guarded.wasm",
+      "wasmBytes": 70508,
+      "wasmGzipBytes": 26886,
+      "wasmSha256": "d9a2d61b429b2e2f9608d66d2d186780a6d02118e06e6c9360ff397e0fe02afe",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "299ec05827aef6d04ba6a25da0828bd2c7f9d0e0d55c4ba76b21bd82156ab712"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m5-teaching",
+      "modelId": "M5-governance-lifecycle",
+      "shortId": "M5",
+      "title": "M5 · Governance Proposal Lifecycle",
+      "variant": "teaching",
+      "description": "Governance proposal lifecycle teaching model (unguarded). Cancellation leaves queuedFlag set and execution ignores cancelled status, yielding open_voting -> cast_vote -> cast_vote -> close_and_queue -> cancel -> execute.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 864,
+      "initialState": {
+        "phase": "Pending",
+        "votes": 0,
+        "queuedFlag": false,
+        "cancelled": false,
+        "expired": false,
+        "executed": false,
+        "execCount": 0
+      },
+      "finiteDomains": [
+        {
+          "field": "phase",
+          "type": "enum",
+          "domain": [
+            "Pending",
+            "Voting",
+            "Queued",
+            "Executed",
+            "Cancelled",
+            "Expired"
+          ],
+          "initial": "Pending",
+          "role": "Current lifecycle phase of the proposal"
+        },
+        {
+          "field": "votes",
+          "type": "int",
+          "domain": [
+            0,
+            1,
+            2
+          ],
+          "initial": 0,
+          "role": "Accumulated votes (quorum = 2)"
+        },
+        {
+          "field": "queuedFlag",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Queued execution flag"
+        },
+        {
+          "field": "cancelled",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether the proposal has been cancelled"
+        },
+        {
+          "field": "expired",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether the proposal has expired"
+        },
+        {
+          "field": "executed",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether the proposal has been executed"
+        },
+        {
+          "field": "execCount",
+          "type": "int",
+          "domain": [
+            0,
+            1,
+            2
+          ],
+          "initial": 0,
+          "role": "Number of times executed"
+        }
+      ],
+      "actionOrder": [
+        "open_voting",
+        "cast_vote",
+        "close_and_queue",
+        "cancel",
+        "expire_queued",
+        "execute"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "open_voting",
+          "guard": "phase == Pending",
+          "effect": "phase = Voting"
+        },
+        {
+          "id": 1,
+          "action": "cast_vote",
+          "guard": "phase == Voting && votes < 2",
+          "effect": "votes += 1"
+        },
+        {
+          "id": 2,
+          "action": "close_and_queue",
+          "guard": "phase == Voting",
+          "effect": "votes >= 2 ? (phase = Queued, queuedFlag = true) : (phase = Expired, expired = true)"
+        },
+        {
+          "id": 3,
+          "action": "cancel",
+          "guard": "phase in {Pending, Voting, Queued}",
+          "effect": "phase = Cancelled, cancelled = true (retains stale queuedFlag)"
+        },
+        {
+          "id": 4,
+          "action": "expire_queued",
+          "guard": "phase == Queued",
+          "effect": "phase = Expired, expired = true, queuedFlag = false"
+        },
+        {
+          "id": 5,
+          "action": "execute",
+          "guard": "queuedFlag && !expired && execCount == 0 (cancelled check omitted)",
+          "effect": "phase = Executed, executed = true, queuedFlag = false, execCount += 1"
+        }
+      ],
+      "assumptions": [
+        "Single governance proposal with discrete phases: Pending, Voting, Queued, Executed, Cancelled, Expired.",
+        "Quorum threshold is 2 votes; voting closes deterministically into Queued (votes >= 2) or Expired (votes < 2).",
+        "Cancellation is permitted before execution (Pending, Voting, or Queued) and must permanently prevent execution."
+      ],
+      "invariants": [
+        {
+          "id": "M5_NO_EXECUTE_CANCELLED",
+          "formula": "(!executed || (!cancelled && !expired && votes >= 2)) && execCount <= 1",
+          "description": "A governance proposal may execute only once, after voting closes with quorum met, and never after cancellation or expiration."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "FAIL",
+        "violatedInvariantId": "M5_NO_EXECUTE_CANCELLED",
+        "witnessStepCount": 6,
+        "witnessActions": [
+          "open_voting",
+          "cast_vote",
+          "cast_vote",
+          "close_and_queue",
+          "cancel",
+          "execute"
+        ],
+        "summary": "FAIL at depth 6 via open_voting -> cast_vote -> cast_vote -> close_and_queue -> cancel -> execute violating M5_NO_EXECUTE_CANCELLED."
+      },
+      "knownLimitations": [
+        "Excludes token-weighted voting power, vote delegation, flash-loan governance attacks, timelock delays, and on-chain CPI execution.",
+        "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m5_core/m5_core.blood",
+        "blood/m5_teaching/m5_teaching.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m5_core/m5_core.blood": "8a02b23df70baff32d276b765e27fa2290de6796281d123823d6d074ca55fabf",
+        "blood/m5_teaching/m5_teaching.blood": "8d63901270833c835289f8a991be31baff71432ea2a291d66220699fe3af5b23"
+      },
+      "sourceBundleSha256": "28f00165c34f806d86e11cc2770ad75cc8b592ebb89e4816e933a54ad639992a",
+      "wasmPath": "dist/models/m5-teaching.wasm",
+      "wasmBytes": 70291,
+      "wasmGzipBytes": 26744,
+      "wasmSha256": "10337fe8eb88dcbc6aa0097562ed58ec20adb10c998e355711dd6046a9601450",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "babe4c48f986a69110ef38a95fc2291e38496e3ed01fd21d727720705cf05c7f"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m6-guarded",
+      "modelId": "M6-revision-deployment-approval",
+      "shortId": "M6",
+      "title": "M6 · Revision-Bound Deployment Approval",
+      "variant": "guarded",
+      "description": "Revision-bound deployment approval model (guarded). Staging revision 2 invalidates any prior rev1 approval and deploy enforces approvedRevision == stagedRevision.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 72,
+      "initialState": {
+        "stagedRevision": 1,
+        "approved": false,
+        "approvedRevision": null,
+        "deployed": false,
+        "deployedRevision": null
+      },
+      "finiteDomains": [
+        {
+          "field": "stagedRevision",
+          "type": "int",
+          "domain": [
+            1,
+            2
+          ],
+          "initial": 1,
+          "role": "Currently staged revision"
+        },
+        {
+          "field": "approved",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether an approval is active"
+        },
+        {
+          "field": "approvedRevision",
+          "type": "int|null",
+          "domain": [
+            null,
+            1,
+            2
+          ],
+          "initial": null,
+          "role": "Revision bound to the approval"
+        },
+        {
+          "field": "deployed",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether production deployment occurred"
+        },
+        {
+          "field": "deployedRevision",
+          "type": "int|null",
+          "domain": [
+            null,
+            1,
+            2
+          ],
+          "initial": null,
+          "role": "Revision deployed to production"
+        }
+      ],
+      "actionOrder": [
+        "approve_rev1",
+        "approve_rev2",
+        "edit_to_rev2",
+        "deploy"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "approve_rev1",
+          "guard": "!deployed && stagedRevision == 1 && !(approved && approvedRevision == 1)",
+          "effect": "approved = true, approvedRevision = 1"
+        },
+        {
+          "id": 1,
+          "action": "approve_rev2",
+          "guard": "!deployed && stagedRevision == 2 && !(approved && approvedRevision == 2)",
+          "effect": "approved = true, approvedRevision = 2"
+        },
+        {
+          "id": 2,
+          "action": "edit_to_rev2",
+          "guard": "!deployed && stagedRevision == 1",
+          "effect": "stagedRevision = 2, approved = false, approvedRevision = null"
+        },
+        {
+          "id": 3,
+          "action": "deploy",
+          "guard": "!deployed && approved && approvedRevision == stagedRevision",
+          "effect": "deployed = true, deployedRevision = stagedRevision"
+        }
+      ],
+      "assumptions": [
+        "Single deployment pipeline staging monotonic revisions 1 and 2, with at most one production deployment.",
+        "Approval actions bind an approval record to the currently staged revision.",
+        "Staging a new revision (edit_to_rev2) must invalidate any approval granted for a previous revision."
+      ],
+      "invariants": [
+        {
+          "id": "M6_REVISION_BOUND_APPROVAL",
+          "formula": "!deployed || (approved && deployedRevision == approvedRevision)",
+          "description": "Production deployment of revision R requires an active approval bound specifically to revision R; editing/staging a new revision invalidates prior approvals."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "PASS",
+        "discoveredStates": 6,
+        "examinedEdges": 6,
+        "maxStateDepth": 3,
+        "summary": "Exhaustive PASS over 6 reachable states and 6 directed edges at max depth 3."
+      },
+      "knownLimitations": [
+        "Excludes cryptographic signature verification, CI/CD runner compromise, rollback workflows, and multi-environment promotion.",
+        "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode or CI/CD infrastructure."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m6_core/m6_core.blood",
+        "blood/m6_guarded/m6_guarded.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m6_core/m6_core.blood": "dbab1e3de40ec9bd1d66b6a4fcc1333c030a34d08964bcb137899e933cd9e64c",
+        "blood/m6_guarded/m6_guarded.blood": "e0557493ed971bb0cb90a4bdca31499adcee47d1948d3a5a64efc2f233fc518f"
+      },
+      "sourceBundleSha256": "0f4c449bb346185f40fc609318e5a0bd6b42924de6bb0d0bdc7e7e41c7581a37",
+      "wasmPath": "dist/models/m6-guarded.wasm",
+      "wasmBytes": 68456,
+      "wasmGzipBytes": 26151,
+      "wasmSha256": "ef638e036234870727d72dfb90f613aff5c1aa4d28d67a8c412efc0e968d503f",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "1b4e73457612c490b22e2ade5926da0af76b2ff43a29764728544743de0c7c68"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m6-teaching",
+      "modelId": "M6-revision-deployment-approval",
+      "shortId": "M6",
+      "title": "M6 · Revision-Bound Deployment Approval",
+      "variant": "teaching",
+      "description": "Revision-bound deployment approval teaching model (unguarded). Staging revision 2 leaves prior rev1 approval intact and deploy checks only approved, yielding approve_rev1 -> edit_to_rev2 -> deploy.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 72,
+      "initialState": {
+        "stagedRevision": 1,
+        "approved": false,
+        "approvedRevision": null,
+        "deployed": false,
+        "deployedRevision": null
+      },
+      "finiteDomains": [
+        {
+          "field": "stagedRevision",
+          "type": "int",
+          "domain": [
+            1,
+            2
+          ],
+          "initial": 1,
+          "role": "Currently staged revision"
+        },
+        {
+          "field": "approved",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether an approval is active"
+        },
+        {
+          "field": "approvedRevision",
+          "type": "int|null",
+          "domain": [
+            null,
+            1,
+            2
+          ],
+          "initial": null,
+          "role": "Revision bound to the approval"
+        },
+        {
+          "field": "deployed",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether production deployment occurred"
+        },
+        {
+          "field": "deployedRevision",
+          "type": "int|null",
+          "domain": [
+            null,
+            1,
+            2
+          ],
+          "initial": null,
+          "role": "Revision deployed to production"
+        }
+      ],
+      "actionOrder": [
+        "approve_rev1",
+        "approve_rev2",
+        "edit_to_rev2",
+        "deploy"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "approve_rev1",
+          "guard": "!deployed && stagedRevision == 1 && !(approved && approvedRevision == 1)",
+          "effect": "approved = true, approvedRevision = 1"
+        },
+        {
+          "id": 1,
+          "action": "approve_rev2",
+          "guard": "!deployed && stagedRevision == 2 && !(approved && approvedRevision == 2)",
+          "effect": "approved = true, approvedRevision = 2"
+        },
+        {
+          "id": 2,
+          "action": "edit_to_rev2",
+          "guard": "!deployed && stagedRevision == 1",
+          "effect": "stagedRevision = 2 (retains stale approval)"
+        },
+        {
+          "id": 3,
+          "action": "deploy",
+          "guard": "!deployed && approved (revision binding omitted)",
+          "effect": "deployed = true, deployedRevision = stagedRevision"
+        }
+      ],
+      "assumptions": [
+        "Single deployment pipeline staging monotonic revisions 1 and 2, with at most one production deployment.",
+        "Approval actions bind an approval record to the currently staged revision.",
+        "Staging a new revision (edit_to_rev2) must invalidate any approval granted for a previous revision."
+      ],
+      "invariants": [
+        {
+          "id": "M6_REVISION_BOUND_APPROVAL",
+          "formula": "!deployed || (approved && deployedRevision == approvedRevision)",
+          "description": "Production deployment of revision R requires an active approval bound specifically to revision R; editing/staging a new revision invalidates prior approvals."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "FAIL",
+        "violatedInvariantId": "M6_REVISION_BOUND_APPROVAL",
+        "witnessStepCount": 3,
+        "witnessActions": [
+          "approve_rev1",
+          "edit_to_rev2",
+          "deploy"
+        ],
+        "summary": "FAIL at depth 3 via approve_rev1 -> edit_to_rev2 -> deploy violating M6_REVISION_BOUND_APPROVAL."
+      },
+      "knownLimitations": [
+        "Excludes cryptographic signature verification, CI/CD runner compromise, rollback workflows, and multi-environment promotion.",
+        "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode or CI/CD infrastructure."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m6_core/m6_core.blood",
+        "blood/m6_teaching/m6_teaching.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m6_core/m6_core.blood": "dbab1e3de40ec9bd1d66b6a4fcc1333c030a34d08964bcb137899e933cd9e64c",
+        "blood/m6_teaching/m6_teaching.blood": "1d231ffd6c48135b40e9b69c99609063bea048fc93eb1f723f94b1559df7c098"
+      },
+      "sourceBundleSha256": "ca0b7861582c97d97e1288762d9841544a613dc8dcc3f0f59d1a1627c0311011",
+      "wasmPath": "dist/models/m6-teaching.wasm",
+      "wasmBytes": 68456,
+      "wasmGzipBytes": 26153,
+      "wasmSha256": "4c91263222e18457b7029feabbd710f5eb498237556d04cb65ffc9e07c31b8d0",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "3b10142433fbc02be73f348c1f360759983d204837655c2786610a755e9b9f0d"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m7-guarded",
+      "modelId": "M7-agent-permissions",
+      "shortId": "M7",
+      "title": "M7 · Autonomous Agent Permissions",
+      "variant": "guarded",
+      "description": "Autonomous agent permissions model (guarded). Narrowing privileged scope invalidates cached grants immediately and privileged execution requires active scope.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 64,
+      "initialState": {
+        "allowRead": true,
+        "allowPrivileged": true,
+        "cachedPrivilegedGrant": false,
+        "scopeRevoked": false,
+        "readActionExecuted": false,
+        "privilegedActionExecuted": false
+      },
+      "finiteDomains": [
+        {
+          "field": "allowRead",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": true,
+          "role": "Read tool scope enabled"
+        },
+        {
+          "field": "allowPrivileged",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": true,
+          "role": "Privileged tool scope enabled"
+        },
+        {
+          "field": "cachedPrivilegedGrant",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Cached privileged tool grant"
+        },
+        {
+          "field": "scopeRevoked",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether privileged scope has been revoked"
+        },
+        {
+          "field": "readActionExecuted",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether read tool was executed"
+        },
+        {
+          "field": "privilegedActionExecuted",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether privileged tool was executed"
+        }
+      ],
+      "actionOrder": [
+        "cache_privileged_grant",
+        "narrow_revoke_privileged",
+        "exec_read_tool",
+        "exec_privileged_tool"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "cache_privileged_grant",
+          "guard": "!privilegedActionExecuted && allowPrivileged && !cachedPrivilegedGrant",
+          "effect": "cachedPrivilegedGrant = true"
+        },
+        {
+          "id": 1,
+          "action": "narrow_revoke_privileged",
+          "guard": "!privilegedActionExecuted && allowPrivileged",
+          "effect": "allowPrivileged = false, scopeRevoked = true, cachedPrivilegedGrant = false"
+        },
+        {
+          "id": 2,
+          "action": "exec_read_tool",
+          "guard": "allowRead && !readActionExecuted",
+          "effect": "readActionExecuted = true"
+        },
+        {
+          "id": 3,
+          "action": "exec_privileged_tool",
+          "guard": "!privilegedActionExecuted && allowPrivileged && !scopeRevoked",
+          "effect": "privilegedActionExecuted = true"
+        }
+      ],
+      "assumptions": [
+        "Single autonomous agent session initialized with both read and privileged tool scopes enabled.",
+        "Agent may cache a privileged tool grant while privileged scope is active; session scope may be narrowed/revoked at any time before privileged execution.",
+        "Guarded runtime invalidates cached grants immediately upon scope narrowing and checks active scope on every privileged invocation."
+      ],
+      "invariants": [
+        {
+          "id": "M7_ACTIVE_SCOPE_ONLY",
+          "formula": "!privilegedActionExecuted || (allowPrivileged && !scopeRevoked)",
+          "description": "An autonomous agent may execute a privileged tool action only if the tool is in its active session allowlist and has not been revoked/narrowed."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "PASS",
+        "discoveredStates": 10,
+        "examinedEdges": 15,
+        "maxStateDepth": 3,
+        "summary": "Exhaustive PASS over 10 reachable states and 15 directed edges at max depth 3."
+      },
+      "knownLimitations": [
+        "Excludes OS-level sandboxing, prompt-injection detection, network egress filtering, and multi-agent delegation chains.",
+        "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode or host agent runtimes."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m7_core/m7_core.blood",
+        "blood/m7_guarded/m7_guarded.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m7_core/m7_core.blood": "8f3f2282f888de211b8305b6060a69f33780ff2f21c472cab83293699b6a1e3e",
+        "blood/m7_guarded/m7_guarded.blood": "29f5baeee56e7aec1685189c4b43f715cee03c91e6c1e823071233ad78e17868"
+      },
+      "sourceBundleSha256": "ea601452babdaf5e80ca9de49756fa242997ca8c1683c5f019ef8ceb4d975d19",
+      "wasmPath": "dist/models/m7-guarded.wasm",
+      "wasmBytes": 67931,
+      "wasmGzipBytes": 26113,
+      "wasmSha256": "15e8dcbb72ff3b53beafb98b11dc15c90f90ed0b2fc5620e516afe1d46c15069",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "78202570b5499443ad07fa61866ae2683427b0d3e0748c4b99453740dbe00881"
+    },
+    {
+      "schema": "al9.model-descriptor.v1",
+      "abiVersion": "al9-engine-v1",
+      "modelKey": "m7-teaching",
+      "modelId": "M7-agent-permissions",
+      "shortId": "M7",
+      "title": "M7 · Autonomous Agent Permissions",
+      "variant": "teaching",
+      "description": "Autonomous agent permissions teaching model (unguarded). Narrowing privileged scope leaves cachedPrivilegedGrant intact and execution honors the stale cache, yielding cache_privileged_grant -> narrow_revoke_privileged -> exec_privileged_tool.",
+      "initialStateId": 0,
+      "stateIdDomainSize": 64,
+      "initialState": {
+        "allowRead": true,
+        "allowPrivileged": true,
+        "cachedPrivilegedGrant": false,
+        "scopeRevoked": false,
+        "readActionExecuted": false,
+        "privilegedActionExecuted": false
+      },
+      "finiteDomains": [
+        {
+          "field": "allowRead",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": true,
+          "role": "Read tool scope enabled"
+        },
+        {
+          "field": "allowPrivileged",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": true,
+          "role": "Privileged tool scope enabled"
+        },
+        {
+          "field": "cachedPrivilegedGrant",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Cached privileged tool grant"
+        },
+        {
+          "field": "scopeRevoked",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether privileged scope has been revoked"
+        },
+        {
+          "field": "readActionExecuted",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether read tool was executed"
+        },
+        {
+          "field": "privilegedActionExecuted",
+          "type": "bool",
+          "domain": [
+            false,
+            true
+          ],
+          "initial": false,
+          "role": "Whether privileged tool was executed"
+        }
+      ],
+      "actionOrder": [
+        "cache_privileged_grant",
+        "narrow_revoke_privileged",
+        "exec_read_tool",
+        "exec_privileged_tool"
+      ],
+      "allowedTransitions": [
+        {
+          "id": 0,
+          "action": "cache_privileged_grant",
+          "guard": "!privilegedActionExecuted && allowPrivileged && !cachedPrivilegedGrant",
+          "effect": "cachedPrivilegedGrant = true"
+        },
+        {
+          "id": 1,
+          "action": "narrow_revoke_privileged",
+          "guard": "!privilegedActionExecuted && allowPrivileged",
+          "effect": "allowPrivileged = false, scopeRevoked = true (retains cachedPrivilegedGrant)"
+        },
+        {
+          "id": 2,
+          "action": "exec_read_tool",
+          "guard": "allowRead && !readActionExecuted",
+          "effect": "readActionExecuted = true"
+        },
+        {
+          "id": 3,
+          "action": "exec_privileged_tool",
+          "guard": "!privilegedActionExecuted && (allowPrivileged || cachedPrivilegedGrant)",
+          "effect": "privilegedActionExecuted = true"
+        }
+      ],
+      "assumptions": [
+        "Single autonomous agent session initialized with both read and privileged tool scopes enabled.",
+        "Agent may cache a privileged tool grant while privileged scope is active; session scope may be narrowed/revoked at any time before privileged execution.",
+        "Guarded runtime invalidates cached grants immediately upon scope narrowing and checks active scope on every privileged invocation."
+      ],
+      "invariants": [
+        {
+          "id": "M7_ACTIVE_SCOPE_ONLY",
+          "formula": "!privilegedActionExecuted || (allowPrivileged && !scopeRevoked)",
+          "description": "An autonomous agent may execute a privileged tool action only if the tool is in its active session allowlist and has not been revoked/narrowed."
+        }
+      ],
+      "expectedOutcome": {
+        "verdict": "FAIL",
+        "violatedInvariantId": "M7_ACTIVE_SCOPE_ONLY",
+        "witnessStepCount": 3,
+        "witnessActions": [
+          "cache_privileged_grant",
+          "narrow_revoke_privileged",
+          "exec_privileged_tool"
+        ],
+        "summary": "FAIL at depth 3 via cache_privileged_grant -> narrow_revoke_privileged -> exec_privileged_tool violating M7_ACTIVE_SCOPE_ONLY."
+      },
+      "knownLimitations": [
+        "Excludes OS-level sandboxing, prompt-injection detection, network egress filtering, and multi-agent delegation chains.",
+        "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode or host agent runtimes."
+      ],
+      "disclaimer": "Synthetic finite-state abstraction only. Finite-model verification does NOT audit deployed Solana bytecode, account loading, transaction scheduling, CPIs, or arithmetic widths.",
+      "sourceFiles": [
+        "blood/common/json_util.blood",
+        "blood/common/bounded_bfs.blood",
+        "blood/m7_core/m7_core.blood",
+        "blood/m7_teaching/m7_teaching.blood"
+      ],
+      "sourceDigests": {
+        "blood/common/json_util.blood": "ac7a6f06c77c1bc56180b5be3f62eed26d456795ba777758bdd346d6dde6a3ae",
+        "blood/common/bounded_bfs.blood": "baf145c01ab284814cc9c8cac41c6141a982330fa8d9b9fb10a7464182f13993",
+        "blood/m7_core/m7_core.blood": "8f3f2282f888de211b8305b6060a69f33780ff2f21c472cab83293699b6a1e3e",
+        "blood/m7_teaching/m7_teaching.blood": "bd99a28ae904ad784c2e3c3a5d63919ff6c68b8b0eaa05f164e4ded414ab1c10"
+      },
+      "sourceBundleSha256": "47701483c3d09c60bf7f09078343b51c8f9286d7a8bf99c8389fd231052ca391",
+      "wasmPath": "dist/models/m7-teaching.wasm",
+      "wasmBytes": 68937,
+      "wasmGzipBytes": 26162,
+      "wasmSha256": "f781000afb3c6d62564bcb93624c4a81aad4253d76afa5d3779ff148d829821f",
+      "hostImports": 0,
+      "exports": [
+        "__blood_last_trap_ptr",
+        "__wasm_call_ctors",
+        "blood_alloc",
+        "blood_free",
+        "memory",
+        "model_actions_mask",
+        "model_check_state",
+        "model_metadata",
+        "model_root",
+        "model_step",
+        "model_verify_run"
+      ],
+      "memoryLimits": {
+        "initialPages": 17,
+        "maxPages": 1024,
+        "initialBytes": 1114112,
+        "maxBytes": 67108864
+      },
+      "descriptorDigest": "ae61470405d0be21e85b74fcc6cd032947ad17a585d16cee3938723b0c224422"
     }
   ],
-  "manifestDigest": "25486c8d37767e41c6423c9e4c3bf3b2d9d2c96fc5cbb8ea460172fd3c267c40"
+  "manifestDigest": "421b48410198e0b473bdad0bd2e6a4080614472eabde7c61fdefb39aa781f385"
 }

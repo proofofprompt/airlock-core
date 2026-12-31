@@ -1,0 +1,605 @@
+/// Airlock Nine Mode A: M5 (Governance Proposal Lifecycle) finite-state model (`al9-engine-v1`).
+/// Uses official Blood `pkg/verify 0.1.0` and native bounded-edge BFS over `verify.Model<S, A>`.
+namespace m5_core;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct GovernanceState {
+    pub phase: u8,       // 0=Pending, 1=Voting, 2=Queued, 3=Executed, 4=Cancelled, 5=Expired
+    pub votes: u8,       // 0..2
+    pub queued_flag: bool,
+    pub cancelled: bool,
+    pub expired: bool,
+    pub executed: bool,
+    pub exec_count: u8,  // 0..2
+}
+
+@derive(Eq, Copy, Show)
+pub enum GovernanceAction {
+    OpenVoting,
+    CastVote,
+    CloseAndQueue,
+    Cancel,
+    ExpireQueued,
+    Execute,
+}
+
+@derive(Copy)
+pub struct GovernanceModel {
+    pub guarded: bool,
+}
+
+pub fn initial_state() -> GovernanceState {
+    GovernanceState {
+        phase: 0u8,
+        votes: 0u8,
+        queued_flag: false,
+        cancelled: false,
+        expired: false,
+        executed: false,
+        exec_count: 0u8,
+    }
+}
+
+pub fn phase_str(phase: u8) -> str {
+    if phase == 0u8 { "Pending" }
+    else if phase == 1u8 { "Voting" }
+    else if phase == 2u8 { "Queued" }
+    else if phase == 3u8 { "Executed" }
+    else if phase == 4u8 { "Cancelled" }
+    else { "Expired" }
+}
+
+/// Bijective mixed-radix encoding over 6 * 3 * 2 * 2 * 2 * 2 * 3 = 864 states (initial = 0).
+pub fn state_to_id(s: GovernanceState) -> u32 {
+    let phase_i: u32 = s.phase.to_u32()
+    let votes_i: u32 = s.votes.to_u32()
+    let q_i: u32 = if s.queued_flag { 1u32 } else { 0u32 }
+    let c_i: u32 = if s.cancelled { 1u32 } else { 0u32 }
+    let exp_i: u32 = if s.expired { 1u32 } else { 0u32 }
+    let exe_i: u32 = if s.executed { 1u32 } else { 0u32 }
+    let ec_i: u32 = s.exec_count.to_u32()
+    ((((((phase_i * 3u32 + votes_i) * 2u32 + q_i) * 2u32 + c_i) * 2u32 + exp_i) * 2u32 + exe_i) * 3u32) + ec_i
+}
+
+pub fn state_from_id(id: u32) -> Option<GovernanceState> {
+    if id >= 864u32 {
+        return Option.None
+    }
+    let x: u32 = id
+    let ec_i: u32 = x % 3u32
+    x = x / 3u32
+    let exe_i: u32 = x % 2u32
+    x = x / 2u32
+    let exp_i: u32 = x % 2u32
+    x = x / 2u32
+    let c_i: u32 = x % 2u32
+    x = x / 2u32
+    let q_i: u32 = x % 2u32
+    x = x / 2u32
+    let votes_i: u32 = x % 3u32
+    x = x / 3u32
+    let phase_i: u32 = x
+    Option.Some(GovernanceState {
+        phase: phase_i.to_u8(),
+        votes: votes_i.to_u8(),
+        queued_flag: q_i != 0u32,
+        cancelled: c_i != 0u32,
+        expired: exp_i != 0u32,
+        executed: exe_i != 0u32,
+        exec_count: ec_i.to_u8(),
+    })
+}
+
+pub fn action_id_of(a: GovernanceAction) -> u32 {
+    match a {
+        .OpenVoting => 0u32,
+        .CastVote => 1u32,
+        .CloseAndQueue => 2u32,
+        .Cancel => 3u32,
+        .ExpireQueued => 4u32,
+        .Execute => 5u32,
+    }
+}
+
+pub fn action_name_str(a: GovernanceAction) -> str {
+    match a {
+        .OpenVoting => "open_voting",
+        .CastVote => "cast_vote",
+        .CloseAndQueue => "close_and_queue",
+        .Cancel => "cancel",
+        .ExpireQueued => "expire_queued",
+        .Execute => "execute",
+    }
+}
+
+pub fn action_from_id(id: u32) -> Option<GovernanceAction> {
+    if id == 0u32 { Option.Some(.OpenVoting) }
+    else if id == 1u32 { Option.Some(.CastVote) }
+    else if id == 2u32 { Option.Some(.CloseAndQueue) }
+    else if id == 3u32 { Option.Some(.Cancel) }
+    else if id == 4u32 { Option.Some(.ExpireQueued) }
+    else if id == 5u32 { Option.Some(.Execute) }
+    else { Option.None }
+}
+
+pub fn step_governance(guarded: bool, s: GovernanceState, a: GovernanceAction) -> Option<GovernanceState> {
+    match a {
+        .OpenVoting => {
+            if s.phase != 0u8 { return Option.None }
+            Option.Some(GovernanceState {
+                phase: 1u8,
+                votes: s.votes,
+                queued_flag: s.queued_flag,
+                cancelled: s.cancelled,
+                expired: s.expired,
+                executed: s.executed,
+                exec_count: s.exec_count,
+            })
+        }
+        .CastVote => {
+            if s.phase != 1u8 || s.votes >= 2u8 { return Option.None }
+            Option.Some(GovernanceState {
+                phase: s.phase,
+                votes: s.votes + 1u8,
+                queued_flag: s.queued_flag,
+                cancelled: s.cancelled,
+                expired: s.expired,
+                executed: s.executed,
+                exec_count: s.exec_count,
+            })
+        }
+        .CloseAndQueue => {
+            if s.phase != 1u8 { return Option.None }
+            if s.votes >= 2u8 {
+                Option.Some(GovernanceState {
+                    phase: 2u8,
+                    votes: s.votes,
+                    queued_flag: true,
+                    cancelled: s.cancelled,
+                    expired: s.expired,
+                    executed: s.executed,
+                    exec_count: s.exec_count,
+                })
+            } else {
+                Option.Some(GovernanceState {
+                    phase: 5u8,
+                    votes: s.votes,
+                    queued_flag: false,
+                    cancelled: s.cancelled,
+                    expired: true,
+                    executed: s.executed,
+                    exec_count: s.exec_count,
+                })
+            }
+        }
+        .Cancel => {
+            if s.phase != 0u8 && s.phase != 1u8 && s.phase != 2u8 { return Option.None }
+            let next_queued: bool = if guarded { false } else { s.queued_flag }
+            Option.Some(GovernanceState {
+                phase: 4u8,
+                votes: s.votes,
+                queued_flag: next_queued,
+                cancelled: true,
+                expired: s.expired,
+                executed: s.executed,
+                exec_count: s.exec_count,
+            })
+        }
+        .ExpireQueued => {
+            if s.phase != 2u8 { return Option.None }
+            Option.Some(GovernanceState {
+                phase: 5u8,
+                votes: s.votes,
+                queued_flag: false,
+                cancelled: s.cancelled,
+                expired: true,
+                executed: s.executed,
+                exec_count: s.exec_count,
+            })
+        }
+        .Execute => {
+            let can_exec: bool = if guarded {
+                s.phase == 2u8 && s.queued_flag && !s.cancelled && !s.expired && s.exec_count == 0u8
+            } else {
+                s.queued_flag && !s.expired && s.exec_count == 0u8
+            }
+            if !can_exec { return Option.None }
+            Option.Some(GovernanceState {
+                phase: 3u8,
+                votes: s.votes,
+                queued_flag: false,
+                cancelled: s.cancelled,
+                expired: s.expired,
+                executed: true,
+                exec_count: s.exec_count + 1u8,
+            })
+        }
+    }
+}
+
+pub fn check_invariants_ok(s: GovernanceState) -> bool {
+    if s.exec_count > 1u8 { return false }
+    if s.executed && (s.cancelled || s.expired || s.votes < 2u8) { return false }
+    true
+}
+
+impl verify.Named<GovernanceAction> for GovernanceModel {
+    fn action_name(_m: GovernanceModel, a: GovernanceAction) -> str {
+        action_name_str(a)
+    }
+}
+
+impl verify.Model<GovernanceState, GovernanceAction> for GovernanceModel {
+    fn init(_m: GovernanceModel, mut out: Vec<GovernanceState>) {
+        out.push(initial_state())
+    }
+
+    fn actions(m: GovernanceModel, s: GovernanceState, mut out: Vec<GovernanceAction>) {
+        if s.phase == 0u8 { out.push(.OpenVoting) }
+        if s.phase == 1u8 && s.votes < 2u8 { out.push(.CastVote) }
+        if s.phase == 1u8 { out.push(.CloseAndQueue) }
+        if s.phase == 0u8 || s.phase == 1u8 || s.phase == 2u8 { out.push(.Cancel) }
+        if s.phase == 2u8 { out.push(.ExpireQueued) }
+        let can_exec: bool = if m.guarded {
+            s.phase == 2u8 && s.queued_flag && !s.cancelled && !s.expired && s.exec_count == 0u8
+        } else {
+            s.queued_flag && !s.expired && s.exec_count == 0u8
+        }
+        if can_exec { out.push(.Execute) }
+    }
+
+    fn step(m: GovernanceModel, s: GovernanceState, a: GovernanceAction) -> Option<GovernanceState> {
+        step_governance(m.guarded, s, a)
+    }
+
+    fn check(_m: GovernanceModel, s: GovernanceState, mut broken: Vec<verify.FailureId>) {
+        if !check_invariants_ok(s) {
+            broken.push(verify.FailureId.invariant("governance_lifecycle_breach", verify.FailureKind.Custom("M5_NO_EXECUTE_CANCELLED")))
+        }
+    }
+}
+
+priv fn push_state_obj(mut out: std.bytes.Bytes, s: GovernanceState) {
+    out.push_str("{\"phase\":")
+    common.push_json_escaped(mut out, phase_str(s.phase))
+    out.push_str(",\"votes\":")
+    out.push_u64(s.votes.to_u64())
+    out.push_str(",\"queuedFlag\":")
+    common.push_bool(mut out, s.queued_flag)
+    out.push_str(",\"cancelled\":")
+    common.push_bool(mut out, s.cancelled)
+    out.push_str(",\"expired\":")
+    common.push_bool(mut out, s.expired)
+    out.push_str(",\"executed\":")
+    common.push_bool(mut out, s.executed)
+    out.push_str(",\"execCount\":")
+    out.push_u64(s.exec_count.to_u64())
+    out.push_str("}")
+}
+
+priv fn push_witness_json(mut out: std.bytes.Bytes, guarded: bool, inv_id: str, fid: str, detail: str, steps: Vec<GovernanceAction>) {
+    out.push_str(",\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"witnessStepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"witnessActions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"witness\":{\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"failureId\":")
+    common.push_json_escaped(mut out, fid)
+    out.push_str(",\"detail\":")
+    common.push_json_escaped(mut out, detail)
+    out.push_str(",\"stepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"initialStateId\":0,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"actions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"steps\":[")
+    let cur = initial_state()
+    out.push_str("{\"step\":0,\"action\":null,\"actionId\":null,\"stateId\":")
+    out.push_u64(state_to_id(cur).to_u64())
+    out.push_str(",\"state\":")
+    push_state_obj(mut out, cur)
+    out.push_str(",\"invariantHolds\":")
+    common.push_bool(mut out, check_invariants_ok(cur))
+    out.push_str("}")
+    for i: u64 in 0..steps.len() {
+        let act: GovernanceAction = steps[i]
+        let nxt: GovernanceState = match step_governance(guarded, cur, act) {
+            .Some(s2) => s2,
+            .None => cur,
+        }
+        cur = nxt
+        out.push_str(",{\"step\":")
+        out.push_u64(i + 1u64)
+        out.push_str(",\"action\":")
+        common.push_json_escaped(mut out, action_name_str(act))
+        out.push_str(",\"actionId\":")
+        out.push_u64(action_id_of(act).to_u64())
+        out.push_str(",\"stateId\":")
+        out.push_u64(state_to_id(cur).to_u64())
+        out.push_str(",\"state\":")
+        push_state_obj(mut out, cur)
+        out.push_str(",\"invariantHolds\":")
+        common.push_bool(mut out, check_invariants_ok(cur))
+        out.push_str("}")
+    }
+    out.push_str("]}")
+}
+
+pub fn run_metadata_json(guarded: bool) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(3072u64)
+    let mkey: str = if guarded { "m5-guarded" } else { "m5-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    out.push_str("{\"abiVersion\":\"al9-engine-v1\",\"compilerVersion\":\"0.0.24\",\"compilerCommit\":\"41b020de0f8213cccfbd1d538d937ca0eb4b9c1a\",\"verifyLibrary\":\"pkg/verify 0.1.0\",\"engine\":\"blood-pkg-verify\",\"modelKey\":")
+    common.push_json_escaped(mut out, mkey)
+    out.push_str(",\"modelId\":\"M5-governance-lifecycle\",\"shortId\":\"M5\",\"title\":\"M5 · Governance Proposal Lifecycle\",\"variant\":")
+    common.push_json_escaped(mut out, variant)
+    out.push_str(",\"description\":")
+    if guarded {
+        common.push_json_escaped(mut out, "Governance proposal lifecycle model (guarded). Cancellation clears queuedFlag and execution requires Queued phase with !cancelled && !expired && execCount == 0.")
+    } else {
+        common.push_json_escaped(mut out, "Governance proposal lifecycle teaching model (unguarded). Cancellation leaves queuedFlag set and execution ignores cancelled status, yielding open_voting -> cast_vote -> cast_vote -> close_and_queue -> cancel -> execute.")
+    }
+    out.push_str(",\"initialStateId\":0,\"stateIdDomainSize\":864,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"finiteDomains\":[{\"field\":\"phase\",\"type\":\"enum\",\"domain\":[\"Pending\",\"Voting\",\"Queued\",\"Executed\",\"Cancelled\",\"Expired\"],\"initial\":\"Pending\",\"role\":\"Current lifecycle phase of the proposal\"},{\"field\":\"votes\",\"type\":\"int\",\"domain\":[0,1,2],\"initial\":0,\"role\":\"Accumulated votes (quorum = 2)\"},{\"field\":\"queuedFlag\",\"type\":\"bool\",\"domain\":[false,true],\"initial\":false,\"role\":\"Queued execution flag\"},{\"field\":\"cancelled\",\"type\":\"bool\",\"domain\":[false,true],\"initial\":false,\"role\":\"Whether the proposal has been cancelled\"},{\"field\":\"expired\",\"type\":\"bool\",\"domain\":[false,true],\"initial\":false,\"role\":\"Whether the proposal has expired\"},{\"field\":\"executed\",\"type\":\"bool\",\"domain\":[false,true],\"initial\":false,\"role\":\"Whether the proposal has been executed\"},{\"field\":\"execCount\",\"type\":\"int\",\"domain\":[0,1,2],\"initial\":0,\"role\":\"Number of times executed\"}]")
+    out.push_str(",\"actionOrder\":[\"open_voting\",\"cast_vote\",\"close_and_queue\",\"cancel\",\"expire_queued\",\"execute\"]")
+    if guarded {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"open_voting\",\"guard\":\"phase == Pending\",\"effect\":\"phase = Voting\"},{\"id\":1,\"action\":\"cast_vote\",\"guard\":\"phase == Voting && votes < 2\",\"effect\":\"votes += 1\"},{\"id\":2,\"action\":\"close_and_queue\",\"guard\":\"phase == Voting\",\"effect\":\"votes >= 2 ? (phase = Queued, queuedFlag = true) : (phase = Expired, expired = true)\"},{\"id\":3,\"action\":\"cancel\",\"guard\":\"phase in {Pending, Voting, Queued}\",\"effect\":\"phase = Cancelled, cancelled = true, queuedFlag = false\"},{\"id\":4,\"action\":\"expire_queued\",\"guard\":\"phase == Queued\",\"effect\":\"phase = Expired, expired = true, queuedFlag = false\"},{\"id\":5,\"action\":\"execute\",\"guard\":\"phase == Queued && queuedFlag && !cancelled && !expired && execCount == 0\",\"effect\":\"phase = Executed, executed = true, queuedFlag = false, execCount += 1\"}]")
+    } else {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"open_voting\",\"guard\":\"phase == Pending\",\"effect\":\"phase = Voting\"},{\"id\":1,\"action\":\"cast_vote\",\"guard\":\"phase == Voting && votes < 2\",\"effect\":\"votes += 1\"},{\"id\":2,\"action\":\"close_and_queue\",\"guard\":\"phase == Voting\",\"effect\":\"votes >= 2 ? (phase = Queued, queuedFlag = true) : (phase = Expired, expired = true)\"},{\"id\":3,\"action\":\"cancel\",\"guard\":\"phase in {Pending, Voting, Queued}\",\"effect\":\"phase = Cancelled, cancelled = true (retains stale queuedFlag)\"},{\"id\":4,\"action\":\"expire_queued\",\"guard\":\"phase == Queued\",\"effect\":\"phase = Expired, expired = true, queuedFlag = false\"},{\"id\":5,\"action\":\"execute\",\"guard\":\"queuedFlag && !expired && execCount == 0 (cancelled check omitted)\",\"effect\":\"phase = Executed, executed = true, queuedFlag = false, execCount += 1\"}]")
+    }
+    out.push_str(",\"assumptions\":[\"Single governance proposal with discrete phases: Pending, Voting, Queued, Executed, Cancelled, Expired.\",\"Quorum threshold is 2 votes; voting closes deterministically into Queued (votes >= 2) or Expired (votes < 2).\",\"Cancellation is permitted before execution (Pending, Voting, or Queued) and must permanently prevent execution.\"]")
+    out.push_str(",\"invariants\":[{\"id\":\"M5_NO_EXECUTE_CANCELLED\",\"formula\":\"(!executed || (!cancelled && !expired && votes >= 2)) && execCount <= 1\",\"description\":\"A governance proposal may execute only once, after voting closes with quorum met, and never after cancellation or expiration.\"}]")
+    if guarded {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"PASS\",\"discoveredStates\":12,\"examinedEdges\":13,\"maxStateDepth\":5,\"summary\":\"Exhaustive PASS over 12 reachable states and 13 directed edges at max depth 5.\"}")
+    } else {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"FAIL\",\"violatedInvariantId\":\"M5_NO_EXECUTE_CANCELLED\",\"witnessStepCount\":6,\"witnessActions\":[\"open_voting\",\"cast_vote\",\"cast_vote\",\"close_and_queue\",\"cancel\",\"execute\"],\"summary\":\"FAIL at depth 6 via open_voting -> cast_vote -> cast_vote -> close_and_queue -> cancel -> execute violating M5_NO_EXECUTE_CANCELLED.\"}")
+    }
+    out.push_str(",\"knownLimitations\":[\"Excludes token-weighted voting power, vote delegation, flash-loan governance attacks, timelock delays, and on-chain CPI execution.\",\"Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode.\"]")
+    out.push_str(",\"disclaimer\":")
+    common.push_json_escaped(mut out, common.synthetic_disclaimer())
+    out.push_str("}")
+    out
+}
+
+pub fn run_verify_json(guarded: bool, max_states_u32: u32, max_edges_u32: u32, max_depth_u32: u32) -> std.bytes.Bytes {
+    let model = GovernanceModel { guarded }
+    let mkey: str = if guarded { "m5-guarded" } else { "m5-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    let out = std.bytes.Bytes.with_capacity(2048u64)
+
+    if max_edges_u32 != 0xFFFF_FFFFu32 {
+        let res = common.explore_bounded<GovernanceModel, GovernanceState, GovernanceAction>(
+            mkey,
+            model,
+            max_states_u32.to_u64(),
+            max_edges_u32.to_u64(),
+            max_depth_u32.to_u64(),
+        )
+        let executed_reached: bool = false
+        let cancelled_reached: bool = false
+        let expired_reached: bool = false
+        for i: u64 in 0..res.states.len() {
+            let st: GovernanceState = res.states[i]
+            if st.phase == 3u8 { executed_reached = true }
+            if st.phase == 4u8 { cancelled_reached = true }
+            if st.phase == 5u8 { expired_reached = true }
+        }
+        common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify-bounded", model_key: mkey, model_id: "M5-governance-lifecycle", short_id: "M5", variant })
+        out.push_str(",\"verdict\":")
+        common.push_json_escaped(mut out, res.verdict)
+        out.push_str(",\"verifyProofKind\":")
+        common.push_json_escaped(mut out, res.proof_kind)
+        out.push_str(",\"terminationReason\":")
+        common.push_json_escaped(mut out, res.termination_reason)
+        out.push_str(",\"discoveredStates\":")
+        out.push_u64(res.discovered_states)
+        out.push_str(",\"examinedEdges\":")
+        out.push_u64(res.examined_edges)
+        out.push_str(",\"maxStateDepth\":")
+        out.push_u64(res.max_state_depth)
+        out.push_str(",\"rawVerifyDepth\":")
+        out.push_u64(res.raw_verify_depth)
+        out.push_str(",\"spaceExhausted\":")
+        common.push_bool(mut out, res.space_exhausted)
+        if res.verdict == "PASS" {
+            out.push_str(",\"positiveReachability\":{\"executed\":")
+            common.push_bool(mut out, executed_reached)
+            out.push_str(",\"cancelled\":")
+            common.push_bool(mut out, cancelled_reached)
+            out.push_str(",\"expired\":")
+            common.push_bool(mut out, expired_reached)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        } else if res.verdict == "FAIL" {
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, res.violated_invariant, res.failure_id, res.detail, res.witness_steps)
+            out.push_str("}")
+        } else {
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        return out
+    }
+
+    let sp = verify.spec<GovernanceModel, GovernanceState, GovernanceAction>(model)
+    let opt_states: Option<u64> = if max_states_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_states_u32.to_u64()) }
+    let opt_depth: Option<u64> = if max_depth_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_depth_u32.to_u64()) }
+    let opts = verify.ExploreOptions {
+        name: mkey.clone(),
+        max_states: opt_states,
+        max_depth: opt_depth,
+        deadlock: false,
+    }
+    let found = sp.try_explore(opts)
+    let states_len: u64 = found.space.states_len()
+    let edges_len: u64 = found.space.generated_edges()
+    let exhausted: bool = found.space.is_exhausted()
+
+    let max_state_depth: u64 = 0u64
+    let executed_reached: bool = false
+    let cancelled_reached: bool = false
+    let expired_reached: bool = false
+    for i: u64 in 0..states_len {
+        let sid: verify.StateId = std.arena.Ordinal.of(i)
+        let tr: Vec<GovernanceAction> = found.space.trace(sid)
+        if tr.len() > max_state_depth {
+            max_state_depth = tr.len()
+        }
+        match found.space.get_cloned(i) {
+            .Some(st) => {
+                if st.phase == 3u8 { executed_reached = true }
+                if st.phase == 4u8 { cancelled_reached = true }
+                if st.phase == 5u8 { expired_reached = true }
+            }
+            .None => {}
+        }
+    }
+
+    common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify", model_key: mkey, model_id: "M5-governance-lifecycle", short_id: "M5", variant })
+    match found.verdict {
+        .Proved { stats } => {
+            let raw_depth: u64 = match stats {
+                .Graph { depth, .. } => depth.to_u64(),
+                .Linear { .. } => 0u64,
+            }
+            out.push_str(",\"verdict\":\"PASS\",\"verifyProofKind\":\"Proved\",\"terminationReason\":\"EXHAUSTIVE\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(raw_depth)
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":{\"executed\":")
+            common.push_bool(mut out, executed_reached)
+            out.push_str(",\"cancelled\":")
+            common.push_bool(mut out, cancelled_reached)
+            out.push_str(",\"expired\":")
+            common.push_bool(mut out, expired_reached)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Bounded { states, edges, depth, reason } => {
+            let reason_str: str = match reason {
+                .MaxStates => "MAX_STATES",
+                .MaxDepth => "MAX_DEPTH",
+            }
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Bounded\",\"terminationReason\":")
+            common.push_json_escaped(mut out, reason_str)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(depth.to_u64())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Violated { id, detail, witness, .. } => {
+            let steps: Vec<GovernanceAction> = match witness {
+                .Trace { steps, .. } => steps,
+                .Lasso { stem, .. } => stem,
+                .Edge { steps, .. } => steps,
+                .Tape { .. } => [],
+            }
+            let inv_id: str = match id.kind {
+                .Custom(label) => label,
+                _ => id.kind.text(),
+            }
+            out.push_str(",\"verdict\":\"FAIL\",\"verifyProofKind\":\"Violated\",\"terminationReason\":\"VIOLATION\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(steps.len())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, inv_id, id.text(), detail, steps)
+            out.push_str("}")
+        }
+        .Sampled { .. } => {
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Sampled\",\"terminationReason\":\"SAMPLED\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Unknown { detail, .. } => {
+            out.push_str(",\"verdict\":\"ERROR\",\"verifyProofKind\":\"Unknown\",\"terminationReason\":\"UNKNOWN\",\"detail\":")
+            common.push_json_escaped(mut out, detail)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+    }
+    out
+}
+
+pub fn step_by_id(guarded: bool, state_id: u32, action_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    let a = match action_from_id(action_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    match step_governance(guarded, s, a) {
+        .Some(nxt) => state_to_id(nxt).to_i32(),
+        .None => -1i32,
+    }
+}
+
+pub fn check_state_by_id(state_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    if check_invariants_ok(s) { 1i32 } else { 0i32 }
+}
+
+pub fn actions_mask_by_id(guarded: bool, state_id: u32) -> u32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return 0u32,
+    }
+    let mask: u32 = 0u32
+    if s.phase == 0u8 { mask = mask | 1u32 }
+    if s.phase == 1u8 && s.votes < 2u8 { mask = mask | 2u32 }
+    if s.phase == 1u8 { mask = mask | 4u32 }
+    if s.phase == 0u8 || s.phase == 1u8 || s.phase == 2u8 { mask = mask | 8u32 }
+    if s.phase == 2u8 { mask = mask | 16u32 }
+    let can_exec: bool = if guarded {
+        s.phase == 2u8 && s.queued_flag && !s.cancelled && !s.expired && s.exec_count == 0u8
+    } else {
+        s.queued_flag && !s.expired && s.exec_count == 0u8
+    }
+    if can_exec { mask = mask | 32u32 }
+    mask
+}

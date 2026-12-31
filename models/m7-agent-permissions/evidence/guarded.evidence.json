@@ -1,0 +1,140 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M7-agent-permissions",
+    "revision": "1.0.0",
+    "variant": "guarded",
+    "sourceSha256": "ea601452babdaf5e80ca9de49756fa242997ca8c1683c5f019ef8ceb4d975d19",
+    "assumptions": [
+      "Single autonomous agent session initialized with both read and privileged tool scopes enabled.",
+      "Agent may cache a privileged tool grant while privileged scope is active; session scope may be narrowed/revoked at any time before privileged execution.",
+      "Guarded runtime invalidates cached grants immediately upon scope narrowing and checks active scope on every privileged invocation."
+    ],
+    "initialState": {
+      "allowRead": true,
+      "allowPrivileged": true,
+      "cachedPrivilegedGrant": false,
+      "scopeRevoked": false,
+      "readActionExecuted": false,
+      "privilegedActionExecuted": false
+    },
+    "finiteDomains": [
+      {
+        "field": "allowRead",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": true,
+        "role": "Read tool scope enabled"
+      },
+      {
+        "field": "allowPrivileged",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": true,
+        "role": "Privileged tool scope enabled"
+      },
+      {
+        "field": "cachedPrivilegedGrant",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Cached privileged tool grant"
+      },
+      {
+        "field": "scopeRevoked",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether privileged scope has been revoked"
+      },
+      {
+        "field": "readActionExecuted",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether read tool was executed"
+      },
+      {
+        "field": "privilegedActionExecuted",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether privileged tool was executed"
+      }
+    ],
+    "invariants": [
+      {
+        "id": "M7_ACTIVE_SCOPE_ONLY",
+        "expression": "!privilegedActionExecuted || (allowPrivileged && !scopeRevoked)",
+        "description": "An autonomous agent may execute a privileged tool action only if the tool is in its active session allowlist and has not been revoked/narrowed."
+      }
+    ],
+    "actions": [
+      "cache_privileged_grant",
+      "narrow_revoke_privileged",
+      "exec_read_tool",
+      "exec_privileged_tool"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m7-guarded",
+    "wasmSha256": "15e8dcbb72ff3b53beafb98b11dc15c90f90ed0b2fc5620e516afe1d46c15069",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "PASS",
+    "terminationReason": "EXHAUSTED",
+    "discoveredStates": 10,
+    "examinedEdges": 15,
+    "maxStateDepth": 3,
+    "rawVerifyDepth": 3,
+    "witnessDigest": null
+  },
+  "witness": null,
+  "digests": {
+    "descriptorDigest": "16b9e03db5385ce80de440e989f388df6e12f009a71de788a6a67c083297e9c6",
+    "buildDigest": "db5f36cf4bdec574d3633e36f4272673e8432c23d5d068974e72337815fcabaa",
+    "witnessDigest": null,
+    "reportDigest": "289a819052fd634136d2abecc116a7e5c626eddd44614f65ff9f47b45577a2da",
+    "bundleDigest": "e955399062fa1762ede5151a77c49cc360a7eebea4f7f2cbfd56a0e5872a44fd"
+  },
+  "nonDeterministicObservation": {
+    "solveMs": 0.478,
+    "memoryAfterBytes": 1376256,
+    "exportedAtUtc": "2026-01-01T00:00:00.000Z"
+  }
+}

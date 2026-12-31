@@ -1,0 +1,159 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M5-governance-lifecycle",
+    "revision": "1.0.0",
+    "variant": "guarded",
+    "sourceSha256": "1959e8b746f6ac04f708a3150a2dbf58fd6df62236899584aa40a061cbbfeb62",
+    "assumptions": [
+      "Single governance proposal with discrete phases: Pending, Voting, Queued, Executed, Cancelled, Expired.",
+      "Quorum threshold is 2 votes; voting closes deterministically into Queued (votes >= 2) or Expired (votes < 2).",
+      "Cancellation is permitted before execution (Pending, Voting, or Queued) and must permanently prevent execution."
+    ],
+    "initialState": {
+      "phase": "Pending",
+      "votes": 0,
+      "queuedFlag": false,
+      "cancelled": false,
+      "expired": false,
+      "executed": false,
+      "execCount": 0
+    },
+    "finiteDomains": [
+      {
+        "field": "phase",
+        "type": "enum",
+        "domain": [
+          "Pending",
+          "Voting",
+          "Queued",
+          "Executed",
+          "Cancelled",
+          "Expired"
+        ],
+        "initial": "Pending",
+        "role": "Current lifecycle phase of the proposal"
+      },
+      {
+        "field": "votes",
+        "type": "int",
+        "domain": [
+          0,
+          1,
+          2
+        ],
+        "initial": 0,
+        "role": "Accumulated votes (quorum = 2)"
+      },
+      {
+        "field": "queuedFlag",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Queued execution flag"
+      },
+      {
+        "field": "cancelled",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether the proposal has been cancelled"
+      },
+      {
+        "field": "expired",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether the proposal has expired"
+      },
+      {
+        "field": "executed",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether the proposal has been executed"
+      },
+      {
+        "field": "execCount",
+        "type": "int",
+        "domain": [
+          0,
+          1,
+          2
+        ],
+        "initial": 0,
+        "role": "Number of times executed"
+      }
+    ],
+    "invariants": [
+      {
+        "id": "M5_NO_EXECUTE_CANCELLED",
+        "expression": "(!executed || (!cancelled && !expired && votes >= 2)) && execCount <= 1",
+        "description": "A governance proposal may execute only once, after voting closes with quorum met, and never after cancellation or expiration."
+      }
+    ],
+    "actions": [
+      "open_voting",
+      "cast_vote",
+      "close_and_queue",
+      "cancel",
+      "expire_queued",
+      "execute"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m5-guarded",
+    "wasmSha256": "d9a2d61b429b2e2f9608d66d2d186780a6d02118e06e6c9360ff397e0fe02afe",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "PASS",
+    "terminationReason": "EXHAUSTED",
+    "discoveredStates": 12,
+    "examinedEdges": 13,
+    "maxStateDepth": 5,
+    "rawVerifyDepth": 5,
+    "witnessDigest": null
+  },
+  "witness": null,
+  "digests": {
+    "descriptorDigest": "eb867f0c62763e7874da0074337542b32b3d1adaea75a407596e98e1ec06399d",
+    "buildDigest": "fcbad7d84cbe1368dbe747e1bf3f1b44f11a88db39575ad7d33517a4b86c242c",
+    "witnessDigest": null,
+    "reportDigest": "be302796a6be99af3aeb331f31ffa452d891086b24f502d759a39635f24a5a2e",
+    "bundleDigest": "1fb21e46f6a7e6775b99650084cbff3065d8c81ef90b35b7cd4949fa11010b7b"
+  },
+  "nonDeterministicObservation": {
+    "solveMs": 0.535,
+    "memoryAfterBytes": 1376256,
+    "exportedAtUtc": "2026-01-01T00:00:00.000Z"
+  }
+}
