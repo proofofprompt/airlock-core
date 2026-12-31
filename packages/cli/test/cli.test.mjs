@@ -423,3 +423,32 @@ test("invalid CLI arguments, unknown commands, and missing files exit 4", () => 
   assert.equal(badFormat.status, EXIT_CODES.ERROR);
   assert.equal(JSON.parse(badFormat.stdout).exitCode, 4);
 });
+
+test("malformed airlock.config.json limits are rejected with exit 4", () => {
+  const dir = makeTempDir();
+  try {
+    const badConfigs = [
+      { models: ["m0-guarded"], limits: { maxStates: 0 } },
+      { models: ["m0-guarded"], limits: { maxEdges: -5 } },
+      { models: ["m0-guarded"], limits: { maxDepth: "64" } },
+      { models: ["m0-guarded"], limits: { timeoutMs: 1.5 } },
+      { models: ["m0-guarded"], limits: "not-an-object" },
+    ];
+
+    for (let i = 0; i < badConfigs.length; i++) {
+      const cfgPath = join(dir, `bad-config-${i}.json`);
+      writeFileSync(cfgPath, JSON.stringify(badConfigs[i]), "utf8");
+      const res = runAirlock(["check", "--config", cfgPath, "--ci"]);
+      assert.equal(
+        res.status,
+        EXIT_CODES.ERROR,
+        `Expected exit 4 for malformed config ${JSON.stringify(badConfigs[i])}, got ${res.status}`
+      );
+      const parsed = JSON.parse(res.stdout);
+      assert.equal(parsed.exitCode, 4);
+      assert.equal(parsed.code, "INVALID_CLI_ARGS");
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

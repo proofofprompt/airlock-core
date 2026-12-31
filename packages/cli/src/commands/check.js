@@ -48,13 +48,22 @@ Options:
   --max-states <n>      Maximum discovered states bound (integer >= 1)
   --max-edges <n>       Maximum examined edges bound (integer >= 1)
   --max-depth <n>       Maximum BFS depth bound (integer >= 0)
-  --timeout-ms <n>      Wall-clock timeout budget in milliseconds (integer >= 1)
+  --timeout-ms <n>      Post-run wall-clock budget in milliseconds (integer >= 1; downgrades over-budget runs to INCONCLUSIVE)
   --out <path>          Export canonical al9.evidence-bundle.v1 JSON (file for 1 model, dir for multiple)
   --pretty              Pretty-print exported evidence bundle JSON (default: compact RFC 8785 JCS)
   --json                Emit machine-readable JSON output
   --ci                  CI mode (implies --json, strict exit codes)
   -h, --help            Show this help message
 `;
+
+function parseConfigIntLimit(fieldName, value, { min = 0, max = 0xffffffff } = {}) {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min || value > max) {
+    throw new CliUsageError(
+      `Invalid config value for limits.${fieldName}: expected an integer between ${min} and ${max}, got ${JSON.stringify(value)}.`
+    );
+  }
+  return value;
+}
 
 function loadOptionalConfig(configPath, explicit) {
   if (!existsSync(configPath)) {
@@ -71,6 +80,12 @@ function loadOptionalConfig(configPath, explicit) {
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new CliUsageError(`Invalid config file ${configPath}: root must be a JSON object.`);
+  }
+  if (
+    parsed.limits !== undefined &&
+    (parsed.limits === null || typeof parsed.limits !== "object" || Array.isArray(parsed.limits))
+  ) {
+    throw new CliUsageError(`Invalid config file ${configPath}: 'limits' must be a JSON object.`);
   }
   return parsed;
 }
@@ -135,19 +150,27 @@ export async function runCheckCommand(argv, io) {
   const maxStates =
     flags["max-states"] !== undefined
       ? parseIntFlag("--max-states", flags["max-states"], { min: 1 })
-      : cfgLimits.maxStates ?? DEFAULT_MAX_STATES;
+      : cfgLimits.maxStates !== undefined
+        ? parseConfigIntLimit("maxStates", cfgLimits.maxStates, { min: 1 })
+        : DEFAULT_MAX_STATES;
   const maxEdges =
     flags["max-edges"] !== undefined
       ? parseIntFlag("--max-edges", flags["max-edges"], { min: 1 })
-      : cfgLimits.maxEdges ?? DEFAULT_MAX_EDGES;
+      : cfgLimits.maxEdges !== undefined
+        ? parseConfigIntLimit("maxEdges", cfgLimits.maxEdges, { min: 1 })
+        : DEFAULT_MAX_EDGES;
   const maxDepth =
     flags["max-depth"] !== undefined
       ? parseIntFlag("--max-depth", flags["max-depth"], { min: 0 })
-      : cfgLimits.maxDepth ?? DEFAULT_MAX_DEPTH;
+      : cfgLimits.maxDepth !== undefined
+        ? parseConfigIntLimit("maxDepth", cfgLimits.maxDepth, { min: 0 })
+        : DEFAULT_MAX_DEPTH;
   const timeoutMs =
     flags["timeout-ms"] !== undefined
       ? parseIntFlag("--timeout-ms", flags["timeout-ms"], { min: 1, max: 3_600_000 })
-      : cfgLimits.timeoutMs ?? DEFAULT_WALL_TIME_MS;
+      : cfgLimits.timeoutMs !== undefined
+        ? parseConfigIntLimit("timeoutMs", cfgLimits.timeoutMs, { min: 1, max: 3_600_000 })
+        : DEFAULT_WALL_TIME_MS;
 
   const outArg = flags.out ?? null;
   if (outArg && descriptors.length > 1 && outArg.endsWith(".json")) {
@@ -167,8 +190,10 @@ export async function runCheckCommand(argv, io) {
       maxDepth,
     });
 
-    // Hard non-false-pass wall-clock guard: if execution exceeded --timeout-ms,
-    // downgrade to INCONCLUSIVE / TIME_LIMIT and NEVER report PASS.
+    // Post-run non-false-pass wall-clock guard (does not preempt an in-flight synchronous
+    // WASM call; --max-states/--max-edges/--max-depth bound execution inside WASM).
+    // If elapsed solveMs exceeded --timeout-ms, downgrade to INCONCLUSIVE / TIME_LIMIT
+    // and NEVER report PASS.
     let effectiveVerification = verification;
     if (verification.volatile.solveMs > timeoutMs) {
       effectiveVerification = {

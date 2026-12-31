@@ -1,5 +1,7 @@
 # Airlock Core CLI Reference (`@al9/cli`)
 
+> Licensed under [CC-BY-4.0](../LICENSE-DOCS).
+
 `airlock` is the standalone, offline, zero-dependency command-line interface for Airlock Core. It runs Mode A finite-state verification (`@al9/engine`), exports canonical `al9.evidence-bundle.v1` JSON evidence bundles, independently validates and replays bundles offline (`@al9/evidence`), and renders human-readable or machine-readable reports.
 
 - **Runtime:** Node.js `>= 22.0.0` (built-ins + workspace packages only)
@@ -82,7 +84,7 @@ airlock check [modelKey...] [options]
 - `--max-states <n>` — maximum discovered states (`integer >= 1`).
 - `--max-edges <n>` — maximum examined edges (`integer >= 1`).
 - `--max-depth <n>` — maximum BFS depth (`integer >= 0`).
-- `--timeout-ms <n>` — wall-clock budget in milliseconds (`integer >= 1`). If execution exceeds `timeoutMs`, the result is downgraded to `INCONCLUSIVE` (`TIME_LIMIT`, exit `2`) and never reported as `PASS`.
+- `--timeout-ms <n>` — wall-clock budget in milliseconds (`integer >= 1`). Enforced as a **synchronous post-run wall-clock guard**: if execution finishes after `timeoutMs`, the result is downgraded to `INCONCLUSIVE` (`TIME_LIMIT`, exit `2`) and never reported as `PASS`. It does **not** perform hard mid-execution preemption of an in-flight synchronous WASM call; use `--max-states`, `--max-edges`, and `--max-depth` to bound exploration directly inside WASM.
 - `--out <path>` — export canonical `al9.evidence-bundle.v1` JSON (compact RFC 8785 JCS by default). Pass a file path for 1 model or a directory path for multiple models (writes `<dir>/<modelKey>.evidence.json`).
 - `--pretty` — pretty-print exported evidence bundle JSON instead of compact JCS.
 - `--json` / `--ci` — emit machine-readable JSON (`schema: "al9.cli-result.v1"`).
@@ -289,6 +291,13 @@ When `--json` or `--ci` is passed, `stdout` emits a single JSON document conform
   }
 }
 ```
+
+---
+
+## Known Limitations
+
+- **Synchronous post-run wall-clock guard (`--timeout-ms`):** `--timeout-ms` checks elapsed `solveMs` immediately after the synchronous `model_verify_run` WASM call returns and downgrades over-budget runs to `INCONCLUSIVE` (`TIME_LIMIT`, exit `2`) so an over-budget run can never exit `0` or report `PASS`. It does **not** preempt an in-flight synchronous WASM call mid-execution. Deterministic execution bounds inside WASM are enforced directly via `--max-states`, `--max-edges`, and `--max-depth`.
+- **Mode A curated scope:** `airlock check` and `airlock replay` currently operate on the 8 precompiled Mode A (`curated-wasm`) models bundled in `@al9/engine` (`m0-*` through `m3-*`).
 
 ---
 
