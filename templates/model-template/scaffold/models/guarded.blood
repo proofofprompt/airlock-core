@@ -1,0 +1,68 @@
+// @model-id: M4-replace-with-model-id
+// @title: M4 · Replace With Model Name (Guarded — PASS)
+// @variant: guarded
+// @domain: Replace with explicit finite state variable domains
+// @assumption: Replace with explicit modeling assumptions
+// @exclusion: Replace with explicit out-of-scope exclusions
+// @invariant: M4_PRIMARY_INVARIANT :: replace_with_boolean_predicate
+// @actions: action_a, action_b
+namespace model_guarded;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct ModelState {
+    pub flag: bool,
+}
+
+@derive(Eq, Copy, Show)
+pub enum ModelAction {
+    ActionA,
+    ActionB,
+}
+
+@derive(Copy)
+pub struct ProtocolModel {
+    pub guarded: bool,
+}
+
+fn action_label(a: ModelAction) -> str {
+    match a {
+        .ActionA => "action_a",
+        .ActionB => "action_b",
+    }
+}
+
+fn step_model(m: ProtocolModel, s: ModelState, a: ModelAction) -> Option<ModelState> {
+    match a {
+        .ActionA => {
+            if s.flag { return Option.None }
+            Option.Some(ModelState { flag: true })
+        }
+        .ActionB => {
+            if m.guarded && s.flag { return Option.None }
+            Option.Some(ModelState { flag: false })
+        }
+    }
+}
+
+impl verify.Named<ModelAction> for ProtocolModel {
+    fn action_name(_m: ProtocolModel, a: ModelAction) -> str { action_label(a) }
+}
+
+impl verify.Model<ModelState, ModelAction> for ProtocolModel {
+    fn init(_m: ProtocolModel, mut out: Vec<ModelState>) {
+        out.push(ModelState { flag: false })
+    }
+
+    fn actions(m: ProtocolModel, s: ModelState, mut out: Vec<ModelAction>) {
+        if step_model(m, s, .ActionA) is .Some { out.push(.ActionA) }
+        if step_model(m, s, .ActionB) is .Some { out.push(.ActionB) }
+    }
+
+    fn step(m: ProtocolModel, s: ModelState, a: ModelAction) -> Option<ModelState> {
+        step_model(m, s, a)
+    }
+
+    fn check(_m: ProtocolModel, _s: ModelState, mut _broken: Vec<verify.FailureId>) {
+        // Push verify.FailureId.invariant(..., verify.FailureKind.Custom("M4_PRIMARY_INVARIANT")) on violation.
+    }
+}

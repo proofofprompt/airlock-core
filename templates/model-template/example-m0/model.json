@@ -1,0 +1,48 @@
+{
+  "schema": "al9.model-package.v1",
+  "id": "M0-two-door-airlock",
+  "name": "M0 · Two-Door Airlock",
+  "plainLanguageRule": "Both airlock doors (inner and outer) must never be open simultaneously; opening either door requires the opposite door to be closed.",
+  "assumptions": [
+    "Two discrete boolean doors encoded in inner-then-outer bit order (00, 10, 01, 11).",
+    "Only state-changing transitions are enabled; no-op actions are omitted.",
+    "Doors actuate atomically one transition at a time."
+  ],
+  "bounds": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64
+  },
+  "exclusions": [
+    "Models discrete boolean door states only; omits physical pressure sensors, mechanical latch timing, and actuator faults.",
+    "Synthetic calibration model unrelated to deployed smart contracts, bytecode, CPIs, or on-chain transaction scheduling."
+  ],
+  "invariants": [
+    {
+      "id": "M0_MUTUAL_EXCLUSION",
+      "formula": "!(inner && outer)",
+      "description": "Both airlock doors must never be open simultaneously (no_both_open)."
+    }
+  ],
+  "variants": {
+    "guarded": {
+      "expectedVerdict": "PASS",
+      "modelPath": "models/guarded.blood",
+      "evidenceBundlePath": "evidence/guarded.evidence.json",
+      "expectedDiscoveredStates": 3,
+      "expectedExaminedEdges": 4,
+      "expectedMaxStateDepth": 1
+    },
+    "teaching": {
+      "expectedVerdict": "FAIL",
+      "expectedViolatedInvariantId": "M0_MUTUAL_EXCLUSION",
+      "expectedWitnessActions": [
+        "open_inner",
+        "open_outer"
+      ],
+      "modelPath": "models/teaching.blood",
+      "evidenceBundlePath": "evidence/teaching.evidence.json"
+    }
+  },
+  "nonAuditDisclosure": "Finite-model verification checks the declared finite-state Blood model under its explicit bounds and assumptions only; it does NOT audit, prove, or guarantee deployed Solana Rust/BPF smart-contract bytecode or off-model runtime behavior."
+}

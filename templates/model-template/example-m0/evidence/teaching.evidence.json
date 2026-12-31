@@ -1,0 +1,181 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M0-two-door-airlock",
+    "revision": "1.0.0",
+    "variant": "teaching",
+    "sourceSha256": "ce00c1a84f9786d20948a22917759a07ec873975ac96d065a7722f0c2ca97a66",
+    "assumptions": [
+      "Two discrete boolean doors encoded in inner-then-outer bit order (00, 10, 01, 11).",
+      "Only state-changing transitions are enabled; no-op actions are omitted.",
+      "Doors actuate atomically one transition at a time."
+    ],
+    "initialState": {
+      "code": "00",
+      "inner": false,
+      "outer": false
+    },
+    "finiteDomains": [
+      {
+        "field": "inner",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Inner airlock door open status (high bit in code)"
+      },
+      {
+        "field": "outer",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Outer airlock door open status (low bit in code)"
+      }
+    ],
+    "invariants": [
+      {
+        "id": "M0_MUTUAL_EXCLUSION",
+        "expression": "!(inner && outer)",
+        "description": "Both airlock doors must never be open simultaneously (no_both_open)."
+      }
+    ],
+    "actions": [
+      "open_inner",
+      "open_outer",
+      "close_inner",
+      "close_outer"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m0-teaching",
+    "wasmSha256": "e2cf78a9ab01face3dc6b320a918ec949f290089234806d3b47db1a9a44f66cd",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "FAIL",
+    "terminationReason": "VIOLATION_FOUND",
+    "discoveredStates": 4,
+    "examinedEdges": 6,
+    "maxStateDepth": 2,
+    "rawVerifyDepth": 2,
+    "violatedInvariantId": "M0_MUTUAL_EXCLUSION",
+    "witnessDigest": "8ee0de8f461ae879403467b4bcecd1ff8ee2ed6d99b1b8a1e2b08258e9ab55a0"
+  },
+  "witness": {
+    "violatedInvariantId": "M0_MUTUAL_EXCLUSION",
+    "stepCount": 2,
+    "initialState": {
+      "code": "00",
+      "inner": false,
+      "outer": false
+    },
+    "actions": [
+      "open_inner",
+      "open_outer"
+    ],
+    "states": [
+      {
+        "code": "00",
+        "inner": false,
+        "outer": false
+      },
+      {
+        "code": "10",
+        "inner": true,
+        "outer": false
+      },
+      {
+        "code": "11",
+        "inner": true,
+        "outer": true
+      }
+    ],
+    "steps": [
+      {
+        "index": 1,
+        "action": "open_inner",
+        "resultingState": {
+          "code": "10",
+          "inner": true,
+          "outer": false
+        },
+        "fromState": {
+          "code": "00",
+          "inner": false,
+          "outer": false
+        },
+        "changedFields": [
+          {
+            "field": "code",
+            "from": "00",
+            "to": "10"
+          },
+          {
+            "field": "inner",
+            "from": false,
+            "to": true
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "action": "open_outer",
+        "resultingState": {
+          "code": "11",
+          "inner": true,
+          "outer": true
+        },
+        "fromState": {
+          "code": "10",
+          "inner": true,
+          "outer": false
+        },
+        "changedFields": [
+          {
+            "field": "code",
+            "from": "10",
+            "to": "11"
+          },
+          {
+            "field": "outer",
+            "from": false,
+            "to": true
+          }
+        ]
+      }
+    ]
+  },
+  "digests": {
+    "descriptorDigest": "1ee4e9e4d5a24b4c5b271cfea42137cf1f564fef89e585da4fe418d2693b04ed",
+    "buildDigest": "1ccc69a774108bea213a0bff1a5269f937ce17b63f41293c7dcac1a9b86998ec",
+    "witnessDigest": "8ee0de8f461ae879403467b4bcecd1ff8ee2ed6d99b1b8a1e2b08258e9ab55a0",
+    "reportDigest": "5e2d325ea954e6269f5912e71c01fff1c2a632a0a46a0c72db1d8a984b3b751d",
+    "bundleDigest": "30333f0663f5117e33522e0959fcaeb1a41ba49d933c19fe3200f69072fbfabb"
+  },
+  "nonDeterministicObservation": {
+    "solveMs": 0.774,
+    "memoryAfterBytes": 1376256,
+    "exportedAtUtc": "2026-01-01T00:00:00.000Z"
+  }
+}
