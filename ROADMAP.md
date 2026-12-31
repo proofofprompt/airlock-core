@@ -37,7 +37,7 @@ Dates are targets. The first two items are in discovery. Remaining items are pla
 | CORE-010 | Conditional after validation | Only if the CLI workflow adds value and an MCP trial improves it, deliver an MCP server. Exercise scoped local check and replay from an agent client. Reject out-of-scope paths and enforce resource limits. |
 | CORE-011 | Mar 1–30 feasibility only | Declarative authoring prototype. Define states, actions, guards and invariants. Compare reachable states and verdicts against hand-written Blood models. Reject ambiguous syntax. |
 | CORE-012 | Mar 1–30 if warranted | Select additional models based on demonstrated demand and deliver in reviewable batches using CORE-005. |
-| CORE-013 | Jan 7–Mar 30 | Evaluate ITF trace exchange early. Treat imports as unverified until replay. Independent interoperability review. A separate implementation consumes the fixture corpus, checks canonical bytes and reports replay coverage and discrepancies. Rerun on final additions. |
+| CORE-013 | Jan 7–Mar 30 | Evaluate Informal Trace Format (ITF) trace exchange early. Treat imports as unverified until replay. Independent interoperability review. A separate implementation consumes the fixture corpus, checks canonical bytes and reports replay coverage and discrepancies. Rerun on final additions. |
 | CORE-014 | Mar 1–30 | Prepare a pinned Airlock Nine upgrade candidate. Require compatibility evidence, independent review and a tested rollback before adoption. |
 | CORE-015 | Dec 31–Feb 28 | Freeze a reproducible four-way benchmark by Jan 14. Record pinned versions, budgets, setup, authoring and review effort. |
 | CORE-016 | Jan 15–29 | Map model actions to synthetic TypeScript operations. Compare expected and observed state at each step, export replayable mismatches and report uncovered behavior. |
@@ -73,7 +73,7 @@ Review on Jan 29, Feb 28 and Mar 30. Count only linked evidence. Unknown counts 
 | Meaningful releases | Release when justified with release notes and verification evidence |
 | Integrations | SDK and Action, MCP conditional on observed benefit |
 | Outside participation | 5 distinct external contributors and 3 independent downstream projects, aspirational |
-| Responsiveness | Median first substantive acknowledgement under 48 hours, report sample size |
+| Responsiveness | Median first substantive acknowledgement under 48 hours for public issues and PRs (see SECURITY.md for private reports), report sample size |
 | Onboarding | Under 5 minutes from clean checkout with prerequisites to first replay |
 | Reproducibility | 100% of required regressions passing, disclose skips |
 | Breaking changes without migration guidance | Zero |
