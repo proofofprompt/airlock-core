@@ -23,7 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -70,14 +70,17 @@ const FORBIDDEN_PACK_FILE_PATTERNS = [
   /(^|\/)stdlib-verify-.*\.vfs$/,
 ];
 
-const OFFLINE_ENV = {
-  ...process.env,
-  npm_config_offline: "true",
-  npm_config_audit: "false",
-  npm_config_fund: "false",
-  npm_config_update_notifier: "false",
-  GIT_TERMINAL_PROMPT: "0",
-};
+function createOfflineEnv(npmCacheDir) {
+  return {
+    ...process.env,
+    npm_config_offline: "true",
+    npm_config_audit: "false",
+    npm_config_fund: "false",
+    npm_config_update_notifier: "false",
+    npm_config_cache: npmCacheDir,
+    GIT_TERMINAL_PROMPT: "0",
+  };
+}
 
 function printHelp() {
   console.log(`Airlock Core — Offline Release & Rollback Rehearsal (NO PUBLISHING)
@@ -189,15 +192,16 @@ function canonicalJson(value) {
 function isInsideRepo(candidatePath) {
   const absCandidate = resolve(candidatePath);
   const rel = relative(REPO_ROOT, absCandidate);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
 function runCmd(cmd, args, options = {}) {
+  const { env, ...rest } = options;
   return execFileSync(cmd, args, {
     encoding: "utf8",
-    env: OFFLINE_ENV,
+    env: env ?? process.env,
     maxBuffer: 20 * 1024 * 1024,
-    ...options,
+    ...rest,
   });
 }
 
@@ -246,7 +250,7 @@ function buildCompatibilityMatrix({ rootPkg, gitCommit, fallbackRef, fallbackCom
       sha256SumsEntryCount: countSha256SumsEntries(sumsPath),
       sha256SumsSha256: sha256File(sumsPath),
     };
-  }).sort((a, b) => a.name.localeCompare(b.name));
+  }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
   const matrixCore = {
     schema: "al9.compatibility-matrix.v1",
@@ -334,13 +338,13 @@ function buildCompatibilityMatrix({ rootPkg, gitCommit, fallbackRef, fallbackCom
   };
 }
 
-function inspectPackageTarballs() {
+function inspectPackageTarballs(offlineEnv) {
   const results = [];
   let allPassed = true;
 
   for (const relDir of CORE_PACKAGE_DIRS) {
     const pkgDir = join(REPO_ROOT, relDir);
-    const raw = runCmd("npm", ["pack", "--dry-run", "--json"], { cwd: pkgDir });
+    const raw = runCmd("npm", ["pack", "--dry-run", "--json"], { cwd: pkgDir, env: offlineEnv });
     const parsed = JSON.parse(raw);
     const entry = Array.isArray(parsed) ? parsed[0] : parsed;
     const files = entry.files ?? [];
@@ -435,7 +439,7 @@ ${packRows}
 
 ## Scientific Integrity & Safety Attestations
 
-- Non-false-pass invariants preserved (\`PASS\`, \`FAIL\`, \`BOUNDED\`, \`TIMEOUT\`, \`TRAP\`, \`COMPILE_ERROR\`).
+- Non-false-pass invariants preserved (\`PASS\`, \`FAIL\`, \`INCONCLUSIVE\`, \`CANCELLED\`, \`ERROR\`, \`COMPILE_ERROR\`).
 - Mode A (\`@al9/engine\`) and Mode B (\`@al9/authoring\`) metrics and execution contexts remain strictly separated.
 - Experimental Solana programs remain scoped to Devnet/Localnet only (\`audited: false\`, \`mainnetAuthorized: false\`).
 
@@ -505,9 +509,10 @@ Mode B Tier-2 Cache Storage keys include the short SHA-256 prefix of \`browser-c
 `;
 }
 
-function runRollbackRehearsal({ fallbackRef, expectedFallbackSha }) {
+function runRollbackRehearsal({ fallbackRef, expectedFallbackSha, offlineEnv }) {
   const resolvedSha = runCmd("git", ["rev-parse", `${fallbackRef}^{commit}`], {
     cwd: REPO_ROOT,
+    env: offlineEnv,
   }).trim();
 
   if (expectedFallbackSha && resolvedSha !== expectedFallbackSha) {
@@ -524,10 +529,18 @@ function runRollbackRehearsal({ fallbackRef, expectedFallbackSha }) {
   const rollbackDir = mkdtempSync(join(tmpdir(), "airlock-core-rollback-"));
   try {
     // Strictly offline local clone from current repo object store (no network)
-    runCmd("git", ["clone", "--local", "--no-checkout", "--quiet", REPO_ROOT, rollbackDir]);
-    runCmd("git", ["checkout", "--detach", "--quiet", resolvedSha], { cwd: rollbackDir });
+    runCmd("git", ["clone", "--local", "--no-checkout", "--quiet", REPO_ROOT, rollbackDir], {
+      env: offlineEnv,
+    });
+    runCmd("git", ["checkout", "--detach", "--quiet", resolvedSha], {
+      cwd: rollbackDir,
+      env: offlineEnv,
+    });
 
-    const headSha = runCmd("git", ["rev-parse", "HEAD"], { cwd: rollbackDir }).trim();
+    const headSha = runCmd("git", ["rev-parse", "HEAD"], {
+      cwd: rollbackDir,
+      env: offlineEnv,
+    }).trim();
     if (headSha !== resolvedSha) {
       return {
         passed: false,
@@ -539,7 +552,11 @@ function runRollbackRehearsal({ fallbackRef, expectedFallbackSha }) {
       };
     }
 
-    runCmd("npm", ["run", "validate:artifacts"], { cwd: rollbackDir, stdio: "pipe" });
+    runCmd("npm", ["run", "validate:artifacts"], {
+      cwd: rollbackDir,
+      env: offlineEnv,
+      stdio: "pipe",
+    });
 
     return {
       passed: true,
@@ -581,6 +598,8 @@ function main() {
   const outDir = tempStaging
     ? mkdtempSync(join(tmpdir(), "airlock-core-rehearsal-"))
     : resolve(opts.outDir);
+  const npmCacheDir = mkdtempSync(join(tmpdir(), "airlock-core-npm-cache-"));
+  const offlineEnv = createOfflineEnv(npmCacheDir);
 
   mkdirSync(outDir, { recursive: true });
 
@@ -603,11 +622,18 @@ function main() {
     );
 
     // Gather git metadata
-    const gitCommit = runCmd("git", ["rev-parse", "HEAD"], { cwd: REPO_ROOT }).trim();
+    const gitCommit = runCmd("git", ["rev-parse", "HEAD"], {
+      cwd: REPO_ROOT,
+      env: offlineEnv,
+    }).trim();
     const gitBranch = runCmd("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
       cwd: REPO_ROOT,
+      env: offlineEnv,
     }).trim();
-    const porcelain = runCmd("git", ["status", "--porcelain"], { cwd: REPO_ROOT }).trim();
+    const porcelain = runCmd("git", ["status", "--porcelain"], {
+      cwd: REPO_ROOT,
+      env: offlineEnv,
+    }).trim();
     const workingTreeClean = porcelain.length === 0;
 
     // Gate 2: Clean git working tree
@@ -627,7 +653,11 @@ function main() {
     let validatePassed = false;
     let validateDetail = "";
     try {
-      runCmd("npm", ["run", "validate:artifacts"], { cwd: REPO_ROOT, stdio: "pipe" });
+      runCmd("npm", ["run", "validate:artifacts"], {
+        cwd: REPO_ROOT,
+        env: offlineEnv,
+        stdio: "pipe",
+      });
       validatePassed = true;
       validateDetail = "npm run validate:artifacts exited 0 (hygiene, SHA256SUMS, all offline suites, CLI demos)";
     } catch (err) {
@@ -641,6 +671,7 @@ function main() {
     const targetVersion = opts.targetVersion ?? rootPkg.version;
     const fallbackCommit = runCmd("git", ["rev-parse", `${opts.fallbackRef}^{commit}`], {
       cwd: REPO_ROOT,
+      env: offlineEnv,
     }).trim();
 
     const matrix = buildCompatibilityMatrix({
@@ -662,7 +693,7 @@ function main() {
     );
 
     // Gate 5: Offline npm pack --dry-run inspection
-    const packSummary = inspectPackageTarballs();
+    const packSummary = inspectPackageTarballs(offlineEnv);
     recordGate(
       "offline_pack_dry_run",
       "Offline tarball dry-run hygiene",
@@ -702,6 +733,7 @@ function main() {
     const rollback = runRollbackRehearsal({
       fallbackRef: opts.fallbackRef,
       expectedFallbackSha: opts.fallbackSha,
+      offlineEnv,
     });
     recordGate("rollback_rehearsal", "Automated rollback rehearsal", rollback.passed, rollback.detail);
 
@@ -752,6 +784,7 @@ function main() {
       process.exit(1);
     }
   } finally {
+    rmSync(npmCacheDir, { recursive: true, force: true });
     if (tempStaging) {
       rmSync(outDir, { recursive: true, force: true });
     }

@@ -158,7 +158,7 @@ Every release candidate produces a structured `RELEASE-NOTES.md` following this 
 - Explicit statement ("None" or concrete migration steps per Section 4).
 
 ## Scientific Integrity & Safety Attestations
-- Non-false-pass invariants preserved (`PASS`, `FAIL`, `BOUNDED`, `TIMEOUT`, `TRAP`, `COMPILE_ERROR`).
+- Non-false-pass invariants preserved (`PASS`, `FAIL`, `INCONCLUSIVE`, `CANCELLED`, `ERROR`, `COMPILE_ERROR`).
 - Mode A and Mode B metrics remain strictly separated.
 - Experimental Solana programs remain Devnet/Localnet only (`audited: false`, `mainnetAuthorized: false`).
 
