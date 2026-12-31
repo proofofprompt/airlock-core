@@ -1,0 +1,84 @@
+{
+  "schema": "al9.jcs-test-vectors.v1",
+  "standard": "RFC 8785 (JCS)",
+  "vectors": [
+    {
+      "id": "rfc8785-3.2.2.3-numbers",
+      "description": "Official RFC 8785 Section 3.2.2.3 IEEE-754 number formatting and -0 normalization",
+      "input": {
+        "numbers": [
+          333333333.3333333,
+          1e+30,
+          4.5,
+          0.002,
+          1e-27,
+          0
+        ]
+      },
+      "expectedCanonicalJson": "{\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27,0]}",
+      "expectedUtf8Hex": "7b226e756d62657273223a5b3333333333333333332e333333333333332c31652b33302c342e352c302e3030322c31652d32372c305d7d",
+      "expectedSha256": "5c34ad2f0b62822dda6a8fbcb5ad901f69fba1c84571ee09063f63266f06fc58"
+    },
+    {
+      "id": "rfc8785-3.2.3-utf16-key-sort",
+      "description": "Official RFC 8785 Section 3.2.3 UTF-16 code-unit key sorting (surrogate pair sorts before U+FB33)",
+      "input": {
+        "1": "One",
+        "€": "Euro Sign",
+        "\r": "Carriage Return",
+        "": "Control",
+        "דּ": "Hebrew Letter Dalet With Dagesh",
+        "😀": "Emoji: Grinning Face",
+        "ö": "Latin Small Letter O With Diaeresis"
+      },
+      "expectedCanonicalJson": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\":\"Control\",\"ö\":\"Latin Small Letter O With Diaeresis\",\"€\":\"Euro Sign\",\"😀\":\"Emoji: Grinning Face\",\"דּ\":\"Hebrew Letter Dalet With Dagesh\"}",
+      "expectedUtf8Hex": "7b225c72223a2243617272696167652052657475726e222c2231223a224f6e65222c22c280223a22436f6e74726f6c222c22c3b6223a224c6174696e20536d616c6c204c6574746572204f205769746820446961657265736973222c22e282ac223a224575726f205369676e222c22f09f9880223a22456d6f6a693a204772696e6e696e672046616365222c22efacb3223a22486562726577204c65747465722044616c6574205769746820446167657368227d",
+      "expectedSha256": "5e321556d22018a9656991a9e94f77ec175fa193e52a2429d312f8419ec8b08c"
+    },
+    {
+      "id": "rfc8785-3.2.2.2-string-escapes",
+      "description": "Minimal control-character and quote/backslash escaping without escaping forward slash",
+      "input": {
+        "text": "a/b\"c\\d\b\f\n\r\t\u0000\u001f"
+      },
+      "expectedCanonicalJson": "{\"text\":\"a/b\\\"c\\\\d\\b\\f\\n\\r\\t\\u0000\\u001f\"}",
+      "expectedUtf8Hex": "7b2274657874223a22612f625c22635c5c645c625c665c6e5c725c745c75303030305c7530303166227d",
+      "expectedSha256": "aaada4f7359708d51d68083bc21374b5780061e297df0386cfa0f01b569c42a8"
+    },
+    {
+      "id": "rfc8785-exponent-boundaries",
+      "description": "ECMAScript ES2015+ fixed-vs-exponential threshold boundaries (1e20, 1e21, 1e-6, 1e-7)",
+      "input": {
+        "a": 100000000000000000000,
+        "b": 1e+21,
+        "c": 0.000001,
+        "d": 1e-7,
+        "e": 0
+      },
+      "expectedCanonicalJson": "{\"a\":100000000000000000000,\"b\":1e+21,\"c\":0.000001,\"d\":1e-7,\"e\":0}",
+      "expectedUtf8Hex": "7b2261223a3130303030303030303030303030303030303030302c2262223a31652b32312c2263223a302e3030303030312c2264223a31652d372c2265223a307d",
+      "expectedSha256": "5716e01076e9cce3f0774589014b45e1c53e90588a85823357f5a8c42daf186e"
+    },
+    {
+      "id": "nested-evidence-like-structure",
+      "description": "Nested object/array structure resembling evidence core with mixed primitives and Unicode",
+      "input": {
+        "z": true,
+        "a": [
+          null,
+          false,
+          0,
+          "ok",
+          {
+            "דּ": 1,
+            "😀": 2
+          }
+        ],
+        "m": "M0-two-door-airlock"
+      },
+      "expectedCanonicalJson": "{\"a\":[null,false,0,\"ok\",{\"😀\":2,\"דּ\":1}],\"m\":\"M0-two-door-airlock\",\"z\":true}",
+      "expectedUtf8Hex": "7b2261223a5b6e756c6c2c66616c73652c302c226f6b222c7b22f09f9880223a322c22efacb3223a317d5d2c226d223a224d302d74776f2d646f6f722d6169726c6f636b222c227a223a747275657d",
+      "expectedSha256": "dfa174b22fd77dcd30d0d399d3f1093c3ef52efd300f183954a75b7b5e2d8845"
+    }
+  ]
+}

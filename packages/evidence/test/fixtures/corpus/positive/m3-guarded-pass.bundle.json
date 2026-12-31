@@ -1,0 +1,103 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M3-multisig-2of3",
+    "revision": "1.0.0",
+    "variant": "guarded",
+    "sourceSha256": "8b3822a9af30e47b98b8f68d00cd9df07bfaeb15c348ff66e0e4da131c242a66",
+    "assumptions": [
+      "Single live proposal; rotation clears prior-epoch approvals; execute requires >= 2 active current-epoch approvals."
+    ],
+    "initialState": {
+      "epoch": 0,
+      "execEpoch": null,
+      "execMembers": null,
+      "execVoteEpochA": null,
+      "execVoteEpochB": null,
+      "execVoteEpochC": null,
+      "execVoteEpochD": null,
+      "members": [
+        "A",
+        "B",
+        "C"
+      ],
+      "status": "Live",
+      "voteEpochA": null,
+      "voteEpochB": null,
+      "voteEpochC": null,
+      "voteEpochD": null
+    },
+    "finiteDomains": {
+      "epoch": [
+        0,
+        1
+      ],
+      "status": [
+        "Live",
+        "Cancelled",
+        "Executed"
+      ],
+      "threshold": 2
+    },
+    "invariants": [
+      {
+        "id": "M3_QUALIFYING_QUORUM",
+        "expression": "status == Executed => count(s in execMembers where execVoteEpoch[s] == execEpoch) >= 2"
+      }
+    ],
+    "actions": [
+      "approve_A",
+      "approve_B",
+      "approve_C",
+      "approve_D",
+      "rotate_replace_A",
+      "rotate_replace_B",
+      "rotate_replace_C",
+      "cancel",
+      "execute"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m3-guarded",
+    "wasmSha256": "96f897eefa06949680fd1fab1af9a71009fc5983d7463c8deff1d60dd2c1ffa8",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "PASS",
+    "terminationReason": "EXHAUSTED",
+    "discoveredStates": 80,
+    "examinedEdges": 120,
+    "maxStateDepth": 5,
+    "rawVerifyDepth": 5,
+    "witnessDigest": null
+  },
+  "witness": null,
+  "digests": {
+    "descriptorDigest": "9d302791936b34524d1a68c21d70a803e6a7848b3e84d0a38407f52286b723de",
+    "buildDigest": "aa82904b805694e0d447405e5a0db431c88332782ed15520ede4a108fdb286fe",
+    "witnessDigest": null,
+    "reportDigest": "62c8ab8cda43c82207be63f3f36a2a6212ab0c269bd4ead38a411018b964d1d5",
+    "bundleDigest": "0a164db678c894a37360c00f5225132010360d5cf3ac0f7f8ab8339194b18117"
+  },
+  "nonDeterministicObservation": {
+    "exportedAtUtc": "2026-12-31T00:00:00.000Z",
+    "solveMs": 1,
+    "memoryAfterBytes": 1048576
+  }
+}

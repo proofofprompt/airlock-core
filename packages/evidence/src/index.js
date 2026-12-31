@@ -43,6 +43,17 @@ export {
 } from './constants.js';
 
 export {
+  EVIDENCE_SCHEMA_FAMILY,
+  SUPPORTED_SCHEMA_MAJOR,
+  SUPPORTED_SCHEMA_MINOR,
+  SUPPORTED_SCHEMA_VERSION,
+  SCHEMA_NEGOTIATION_STATUS,
+  SCHEMA_NEGOTIATION_CODES,
+  parseSchemaVersion,
+  negotiateSchemaVersion,
+} from './version.js';
+
+export {
   MAX_U64_BIGINT,
   validateU64String,
   isValidU64String,

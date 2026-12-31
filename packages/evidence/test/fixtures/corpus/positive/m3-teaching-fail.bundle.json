@@ -1,0 +1,472 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M3-multisig-2of3",
+    "revision": "1.0.0",
+    "variant": "teaching",
+    "sourceSha256": "1dd0053762c958042e3acbae8d4ede070e47f7425ce57361c3370eb4af1127d3",
+    "assumptions": [
+      "Single live proposal; initial active set {A,B,C} in epoch 0; at most one rotation replacing A, B, or C with D in epoch 1; threshold 2."
+    ],
+    "initialState": {
+      "epoch": 0,
+      "execEpoch": null,
+      "execMembers": null,
+      "execVoteEpochA": null,
+      "execVoteEpochB": null,
+      "execVoteEpochC": null,
+      "execVoteEpochD": null,
+      "members": [
+        "A",
+        "B",
+        "C"
+      ],
+      "status": "Live",
+      "voteEpochA": null,
+      "voteEpochB": null,
+      "voteEpochC": null,
+      "voteEpochD": null
+    },
+    "finiteDomains": {
+      "epoch": [
+        0,
+        1
+      ],
+      "status": [
+        "Live",
+        "Cancelled",
+        "Executed"
+      ],
+      "threshold": 2
+    },
+    "invariants": [
+      {
+        "id": "M3_QUALIFYING_QUORUM",
+        "expression": "status == Executed => count(s in execMembers where execVoteEpoch[s] == execEpoch) >= 2"
+      }
+    ],
+    "actions": [
+      "approve_A",
+      "approve_B",
+      "approve_C",
+      "approve_D",
+      "rotate_replace_A",
+      "rotate_replace_B",
+      "rotate_replace_C",
+      "cancel",
+      "execute"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m3-teaching",
+    "wasmSha256": "1e3cfd3293fb2c2644d9cd8c1c93f1c940d4e3ffc0911f11eea0ac58ff74a29b",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "FAIL",
+    "terminationReason": "VIOLATION_FOUND",
+    "discoveredStates": 229,
+    "examinedEdges": 302,
+    "maxStateDepth": 5,
+    "rawVerifyDepth": 4,
+    "violatedInvariantId": "M3_QUALIFYING_QUORUM",
+    "witnessDigest": "019a762305967fa4e327b4ccd2ff7b418cd51001674da508a16d98aee17dd546"
+  },
+  "witness": {
+    "violatedInvariantId": "M3_QUALIFYING_QUORUM",
+    "stepCount": 4,
+    "initialState": {
+      "epoch": 0,
+      "execEpoch": null,
+      "execMembers": null,
+      "execVoteEpochA": null,
+      "execVoteEpochB": null,
+      "execVoteEpochC": null,
+      "execVoteEpochD": null,
+      "members": [
+        "A",
+        "B",
+        "C"
+      ],
+      "status": "Live",
+      "voteEpochA": null,
+      "voteEpochB": null,
+      "voteEpochC": null,
+      "voteEpochD": null
+    },
+    "actions": [
+      "approve_A",
+      "approve_B",
+      "rotate_replace_A",
+      "execute"
+    ],
+    "states": [
+      {
+        "epoch": 0,
+        "execEpoch": null,
+        "execMembers": null,
+        "execVoteEpochA": null,
+        "execVoteEpochB": null,
+        "execVoteEpochC": null,
+        "execVoteEpochD": null,
+        "members": [
+          "A",
+          "B",
+          "C"
+        ],
+        "status": "Live",
+        "voteEpochA": null,
+        "voteEpochB": null,
+        "voteEpochC": null,
+        "voteEpochD": null
+      },
+      {
+        "epoch": 0,
+        "execEpoch": null,
+        "execMembers": null,
+        "execVoteEpochA": null,
+        "execVoteEpochB": null,
+        "execVoteEpochC": null,
+        "execVoteEpochD": null,
+        "members": [
+          "A",
+          "B",
+          "C"
+        ],
+        "status": "Live",
+        "voteEpochA": 0,
+        "voteEpochB": null,
+        "voteEpochC": null,
+        "voteEpochD": null
+      },
+      {
+        "epoch": 0,
+        "execEpoch": null,
+        "execMembers": null,
+        "execVoteEpochA": null,
+        "execVoteEpochB": null,
+        "execVoteEpochC": null,
+        "execVoteEpochD": null,
+        "members": [
+          "A",
+          "B",
+          "C"
+        ],
+        "status": "Live",
+        "voteEpochA": 0,
+        "voteEpochB": 0,
+        "voteEpochC": null,
+        "voteEpochD": null
+      },
+      {
+        "epoch": 1,
+        "execEpoch": null,
+        "execMembers": null,
+        "execVoteEpochA": null,
+        "execVoteEpochB": null,
+        "execVoteEpochC": null,
+        "execVoteEpochD": null,
+        "members": [
+          "B",
+          "C",
+          "D"
+        ],
+        "status": "Live",
+        "voteEpochA": 0,
+        "voteEpochB": 0,
+        "voteEpochC": null,
+        "voteEpochD": null
+      },
+      {
+        "epoch": 1,
+        "execEpoch": 1,
+        "execMembers": [
+          "B",
+          "C",
+          "D"
+        ],
+        "execVoteEpochA": 0,
+        "execVoteEpochB": 0,
+        "execVoteEpochC": null,
+        "execVoteEpochD": null,
+        "members": [
+          "B",
+          "C",
+          "D"
+        ],
+        "status": "Executed",
+        "voteEpochA": 0,
+        "voteEpochB": 0,
+        "voteEpochC": null,
+        "voteEpochD": null
+      }
+    ],
+    "steps": [
+      {
+        "index": 1,
+        "action": "approve_A",
+        "resultingState": {
+          "epoch": 0,
+          "execEpoch": null,
+          "execMembers": null,
+          "execVoteEpochA": null,
+          "execVoteEpochB": null,
+          "execVoteEpochC": null,
+          "execVoteEpochD": null,
+          "members": [
+            "A",
+            "B",
+            "C"
+          ],
+          "status": "Live",
+          "voteEpochA": 0,
+          "voteEpochB": null,
+          "voteEpochC": null,
+          "voteEpochD": null
+        },
+        "fromState": {
+          "epoch": 0,
+          "execEpoch": null,
+          "execMembers": null,
+          "execVoteEpochA": null,
+          "execVoteEpochB": null,
+          "execVoteEpochC": null,
+          "execVoteEpochD": null,
+          "members": [
+            "A",
+            "B",
+            "C"
+          ],
+          "status": "Live",
+          "voteEpochA": null,
+          "voteEpochB": null,
+          "voteEpochC": null,
+          "voteEpochD": null
+        },
+        "changedFields": [
+          {
+            "field": "voteEpochA",
+            "from": null,
+            "to": 0
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "action": "approve_B",
+        "resultingState": {
+          "epoch": 0,
+          "execEpoch": null,
+          "execMembers": null,
+          "execVoteEpochA": null,
+          "execVoteEpochB": null,
+          "execVoteEpochC": null,
+          "execVoteEpochD": null,
+          "members": [
+            "A",
+            "B",
+            "C"
+          ],
+          "status": "Live",
+          "voteEpochA": 0,
+          "voteEpochB": 0,
+          "voteEpochC": null,
+          "voteEpochD": null
+        },
+        "fromState": {
+          "epoch": 0,
+          "execEpoch": null,
+          "execMembers": null,
+          "execVoteEpochA": null,
+          "execVoteEpochB": null,
+          "execVoteEpochC": null,
+          "execVoteEpochD": null,
+          "members": [
+            "A",
+            "B",
+            "C"
+          ],
+          "status": "Live",
+          "voteEpochA": 0,
+          "voteEpochB": null,
+          "voteEpochC": null,
+          "voteEpochD": null
+        },
+        "changedFields": [
+          {
+            "field": "voteEpochB",
+            "from": null,
+            "to": 0
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "action": "rotate_replace_A",
+        "resultingState": {
+          "epoch": 1,
+          "execEpoch": null,
+          "execMembers": null,
+          "execVoteEpochA": null,
+          "execVoteEpochB": null,
+          "execVoteEpochC": null,
+          "execVoteEpochD": null,
+          "members": [
+            "B",
+            "C",
+            "D"
+          ],
+          "status": "Live",
+          "voteEpochA": 0,
+          "voteEpochB": 0,
+          "voteEpochC": null,
+          "voteEpochD": null
+        },
+        "fromState": {
+          "epoch": 0,
+          "execEpoch": null,
+          "execMembers": null,
+          "execVoteEpochA": null,
+          "execVoteEpochB": null,
+          "execVoteEpochC": null,
+          "execVoteEpochD": null,
+          "members": [
+            "A",
+            "B",
+            "C"
+          ],
+          "status": "Live",
+          "voteEpochA": 0,
+          "voteEpochB": 0,
+          "voteEpochC": null,
+          "voteEpochD": null
+        },
+        "changedFields": [
+          {
+            "field": "epoch",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "field": "members",
+            "from": [
+              "A",
+              "B",
+              "C"
+            ],
+            "to": [
+              "B",
+              "C",
+              "D"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "action": "execute",
+        "resultingState": {
+          "epoch": 1,
+          "execEpoch": 1,
+          "execMembers": [
+            "B",
+            "C",
+            "D"
+          ],
+          "execVoteEpochA": 0,
+          "execVoteEpochB": 0,
+          "execVoteEpochC": null,
+          "execVoteEpochD": null,
+          "members": [
+            "B",
+            "C",
+            "D"
+          ],
+          "status": "Executed",
+          "voteEpochA": 0,
+          "voteEpochB": 0,
+          "voteEpochC": null,
+          "voteEpochD": null
+        },
+        "fromState": {
+          "epoch": 1,
+          "execEpoch": null,
+          "execMembers": null,
+          "execVoteEpochA": null,
+          "execVoteEpochB": null,
+          "execVoteEpochC": null,
+          "execVoteEpochD": null,
+          "members": [
+            "B",
+            "C",
+            "D"
+          ],
+          "status": "Live",
+          "voteEpochA": 0,
+          "voteEpochB": 0,
+          "voteEpochC": null,
+          "voteEpochD": null
+        },
+        "changedFields": [
+          {
+            "field": "execEpoch",
+            "from": null,
+            "to": 1
+          },
+          {
+            "field": "execMembers",
+            "from": null,
+            "to": [
+              "B",
+              "C",
+              "D"
+            ]
+          },
+          {
+            "field": "execVoteEpochA",
+            "from": null,
+            "to": 0
+          },
+          {
+            "field": "execVoteEpochB",
+            "from": null,
+            "to": 0
+          },
+          {
+            "field": "status",
+            "from": "Live",
+            "to": "Executed"
+          }
+        ]
+      }
+    ]
+  },
+  "digests": {
+    "descriptorDigest": "73a6528d80bc4bf82daacfd1655c3d166ce25fa36d02111e392cff414134586f",
+    "buildDigest": "282cf6082bccb77070a07af4b73a1c1211a38c65462da181617fe34b111e229c",
+    "witnessDigest": "019a762305967fa4e327b4ccd2ff7b418cd51001674da508a16d98aee17dd546",
+    "reportDigest": "d174ad7abb2fce459feefdab4da8671ae2b46a4f10e9f239da1d525c47ba1a9b",
+    "bundleDigest": "fabb69f749412ace1aa359ed8488ebabd73d00e19c2c0ce16d9e483887141bcb"
+  },
+  "nonDeterministicObservation": {
+    "exportedAtUtc": "2026-12-31T00:00:00.000Z",
+    "solveMs": 1,
+    "memoryAfterBytes": 1048576
+  }
+}

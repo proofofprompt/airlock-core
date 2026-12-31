@@ -18,6 +18,7 @@
     ".": "./src/index.js",
     "./strict-json": "./src/strict-json.js",
     "./jcs": "./src/jcs.js",
+    "./version": "./src/version.js",
     "./validator": "./src/validator.js",
     "./bundle": "./src/bundle.js",
     "./adapters": "./src/adapters.js",
