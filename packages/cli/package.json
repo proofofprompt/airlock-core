@@ -1,0 +1,30 @@
+{
+  "name": "@al9/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Standalone offline zero-dependency CLI for Airlock Core Mode A verification, canonical evidence export, independent replay, and reporting.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/proofofprompt/airlock-core.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/proofofprompt/airlock-core/tree/main/packages/cli",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "airlock": "./bin/airlock.mjs"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./constants": "./src/constants.js",
+    "./model-registry": "./src/model-registry.js"
+  },
+  "scripts": {
+    "test": "node --test test/cli.test.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

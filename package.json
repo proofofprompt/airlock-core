@@ -8,13 +8,17 @@
   "engines": {
     "node": ">=22.0.0"
   },
+  "bin": {
+    "airlock": "./packages/cli/bin/airlock.mjs"
+  },
   "scripts": {
     "test:evidence": "node packages/evidence/test/run-tests.mjs",
     "test:engine": "node packages/engine/test/run-tests.mjs",
     "test:engine:rebuild": "node packages/engine/test/run-tests.mjs --with-source-rebuild",
     "test:authoring": "node packages/authoring/test/run-tests.mjs",
     "test:snapshots": "npm --prefix packages/snapshots test",
-    "test:all": "npm run test:evidence && npm run test:engine && npm run test:snapshots",
+    "test:cli": "node --test packages/cli/test/cli.test.mjs",
+    "test:all": "npm run test:evidence && npm run test:engine && npm run test:snapshots && npm run test:cli",
     "demo": "node examples/cli-demo/demo.mjs",
     "demo:m3": "node examples/cli-demo/m3-demo.mjs",
     "hygiene": "node scripts/check-hygiene.mjs",
