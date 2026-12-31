@@ -517,21 +517,7 @@ export function exploreModel(modelKey, variant, limits = DEFAULT_LIMITS) {
 
   let examinedEdges = 0;
   let maxStateDepth = 0;
-
-  const initViolation = spec.checkInvariants(init);
-  if (initViolation) {
-    const witness = reconstructWitness(spec, nodes, initKey, initViolation);
-    return {
-      verdict: VERDICTS.FAIL,
-      terminationReason: TERMINATION_REASONS.VIOLATION_FOUND,
-      discoveredStates: nodes.size,
-      examinedEdges,
-      maxStateDepth,
-      rawVerifyDepth: maxStateDepth,
-      violatedInvariantId: initViolation,
-      witness,
-    };
-  }
+  let rawVerifyDepth = 0;
 
   const queue = [initKey];
   let qHead = 0;
@@ -540,6 +526,22 @@ export function exploreModel(modelKey, variant, limits = DEFAULT_LIMITS) {
     const currentKey = queue[qHead++];
     const current = nodes.get(currentKey);
 
+    // Match Blood `pkg/verify 0.1.0` check-on-FIFO-dequeue semantics
+    const violated = spec.checkInvariants(current.state);
+    if (violated) {
+      const witness = reconstructWitness(spec, nodes, currentKey, violated);
+      return {
+        verdict: VERDICTS.FAIL,
+        terminationReason: TERMINATION_REASONS.VIOLATION_FOUND,
+        discoveredStates: nodes.size,
+        examinedEdges,
+        maxStateDepth,
+        rawVerifyDepth: witness.stepCount,
+        violatedInvariantId: violated,
+        witness,
+      };
+    }
+
     if (current.depth >= maxDepth) {
       return {
         verdict: VERDICTS.INCONCLUSIVE,
@@ -547,7 +549,7 @@ export function exploreModel(modelKey, variant, limits = DEFAULT_LIMITS) {
         discoveredStates: nodes.size,
         examinedEdges,
         maxStateDepth,
-        rawVerifyDepth: maxStateDepth,
+        rawVerifyDepth,
         violatedInvariantId: null,
         witness: null,
       };
@@ -557,23 +559,39 @@ export function exploreModel(modelKey, variant, limits = DEFAULT_LIMITS) {
       const next = spec.step(current.state, action, { guarded });
       if (next === null) continue;
 
-      examinedEdges += 1;
-      if (examinedEdges > maxEdges) {
+      if (examinedEdges >= maxEdges) {
         return {
           verdict: VERDICTS.INCONCLUSIVE,
           terminationReason: TERMINATION_REASONS.EDGE_LIMIT,
           discoveredStates: nodes.size,
           examinedEdges,
           maxStateDepth,
-          rawVerifyDepth: maxStateDepth,
+          rawVerifyDepth,
           violatedInvariantId: null,
           witness: null,
         };
       }
 
+      const nextDepth = current.depth + 1;
       const nextKey = canonicalizeJcs(next);
-      if (!nodes.has(nextKey)) {
-        const nextDepth = current.depth + 1;
+      if (nodes.has(nextKey)) {
+        examinedEdges += 1;
+        if (nextDepth > rawVerifyDepth) rawVerifyDepth = nextDepth;
+      } else {
+        if (nodes.size >= maxStates) {
+          return {
+            verdict: VERDICTS.INCONCLUSIVE,
+            terminationReason: TERMINATION_REASONS.STATE_LIMIT,
+            discoveredStates: nodes.size,
+            examinedEdges,
+            maxStateDepth,
+            rawVerifyDepth,
+            violatedInvariantId: null,
+            witness: null,
+          };
+        }
+        examinedEdges += 1;
+        if (nextDepth > rawVerifyDepth) rawVerifyDepth = nextDepth;
         if (nextDepth > maxStateDepth) maxStateDepth = nextDepth;
         nodes.set(nextKey, {
           state: next,
@@ -581,35 +599,6 @@ export function exploreModel(modelKey, variant, limits = DEFAULT_LIMITS) {
           parentKey: currentKey,
           viaAction: action,
         });
-
-        if (nodes.size > maxStates) {
-          return {
-            verdict: VERDICTS.INCONCLUSIVE,
-            terminationReason: TERMINATION_REASONS.STATE_LIMIT,
-            discoveredStates: nodes.size,
-            examinedEdges,
-            maxStateDepth,
-            rawVerifyDepth: maxStateDepth,
-            violatedInvariantId: null,
-            witness: null,
-          };
-        }
-
-        const violated = spec.checkInvariants(next);
-        if (violated) {
-          const witness = reconstructWitness(spec, nodes, nextKey, violated);
-          return {
-            verdict: VERDICTS.FAIL,
-            terminationReason: TERMINATION_REASONS.VIOLATION_FOUND,
-            discoveredStates: nodes.size,
-            examinedEdges,
-            maxStateDepth,
-            rawVerifyDepth: maxStateDepth,
-            violatedInvariantId: violated,
-            witness,
-          };
-        }
-
         queue.push(nextKey);
       }
     }
@@ -621,7 +610,7 @@ export function exploreModel(modelKey, variant, limits = DEFAULT_LIMITS) {
     discoveredStates: nodes.size,
     examinedEdges,
     maxStateDepth,
-    rawVerifyDepth: maxStateDepth,
+    rawVerifyDepth,
     violatedInvariantId: null,
     witness: null,
   };

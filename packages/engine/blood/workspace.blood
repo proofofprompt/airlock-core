@@ -13,6 +13,18 @@ Workspace {
         "m3_core",
         "m3_guarded",
         "m3_teaching",
+        "m4_core",
+        "m4_guarded",
+        "m4_teaching",
+        "m5_core",
+        "m5_guarded",
+        "m5_teaching",
+        "m6_core",
+        "m6_guarded",
+        "m6_teaching",
+        "m7_core",
+        "m7_guarded",
+        "m7_teaching",
     ]
     toolchain: "0.0.24"
 }

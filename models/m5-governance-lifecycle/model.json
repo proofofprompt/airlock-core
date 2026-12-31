@@ -7,7 +7,7 @@
     "Single governance proposal with discrete phases: Pending, Voting, Queued, Executed, Cancelled, Expired.",
     "Quorum threshold is 2 votes; voting closes deterministically into Queued (votes >= 2) or Expired (votes < 2).",
     "Cancellation is permitted before execution (Pending, Voting, or Queued) and must permanently prevent execution.",
-    "Verified by deterministic JS reference BFS oracle (models/reference-explorer.mjs) pending Path C Blood v0.0.24 WASM compilation."
+    "Compiled to a freestanding zero-import WebAssembly module via pinned Blood v0.0.24 + wasi-sdk-35.0 (`al9-engine-v1`) and cross-checked against `models/reference-explorer.mjs`."
   ],
   "bounds": {
     "maxStates": 100000,

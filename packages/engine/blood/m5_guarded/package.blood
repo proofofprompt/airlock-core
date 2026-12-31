@@ -1,0 +1,12 @@
+Package {
+    name: "m5_guarded"
+    src: "."
+    entry: "m5_guarded.root"
+    deps: [
+        Dep { name: "common", caps: [] }
+        Dep { name: "m5_core", caps: [] }
+    ]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["model_*"] }
+}

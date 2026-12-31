@@ -1,5 +1,5 @@
 /**
- * Curated Mode A model registry, WASM loader, bijective state codecs (M0-M3),
+ * Curated Mode A model registry, WASM loader, bijective state codecs (M0-M7),
  * evidence bundle builder, and trusted build provider for `@al9/cli`.
  *
  * Zero network calls, zero third-party dependencies.
@@ -342,8 +342,193 @@ function decodeM3State(id) {
   };
 }
 
+function encodeM4State(s) {
+  const slot = s?.slot;
+  const claimed = s?.claimed;
+  if (
+    !Number.isInteger(slot) ||
+    slot < 0 ||
+    slot > 3 ||
+    !Number.isInteger(claimed) ||
+    claimed < 0 ||
+    claimed > 3 ||
+    typeof s?.revoked !== "boolean" ||
+    typeof s?.claimedBeforeCliff !== "boolean"
+  ) {
+    throw new Error(`Invalid M4 state object: ${JSON.stringify(s)}`);
+  }
+  const revI = s.revoked ? 1 : 0;
+  let varI;
+  if (s.vestedAtRevocation === null) {
+    varI = 0;
+  } else if (Number.isInteger(s.vestedAtRevocation) && s.vestedAtRevocation >= 0 && s.vestedAtRevocation <= 3) {
+    varI = s.vestedAtRevocation + 1;
+  } else {
+    throw new Error(`Invalid M4 vestedAtRevocation: ${JSON.stringify(s.vestedAtRevocation)}`);
+  }
+  const cbcI = s.claimedBeforeCliff ? 1 : 0;
+  return (((slot * 4 + claimed) * 2 + revI) * 5 + varI) * 2 + cbcI;
+}
+
+function decodeM4State(id) {
+  if (!Number.isInteger(id) || id < 0 || id >= 320) {
+    throw new Error(`Invalid M4 stateId: ${id}`);
+  }
+  let x = id;
+  const cbcI = x % 2;
+  x = Math.floor(x / 2);
+  const varI = x % 5;
+  x = Math.floor(x / 5);
+  const revI = x % 2;
+  x = Math.floor(x / 2);
+  const claimedI = x % 4;
+  x = Math.floor(x / 4);
+  const slotI = x;
+  return {
+    slot: slotI,
+    claimed: claimedI,
+    revoked: revI !== 0,
+    vestedAtRevocation: varI === 0 ? null : varI - 1,
+    claimedBeforeCliff: cbcI !== 0,
+  };
+}
+
+const M5_PHASES = ["Pending", "Voting", "Queued", "Executed", "Cancelled", "Expired"];
+
+function encodeM5State(s) {
+  const phaseI = M5_PHASES.indexOf(s?.phase);
+  if (
+    phaseI < 0 ||
+    !Number.isInteger(s?.votes) ||
+    s.votes < 0 ||
+    s.votes > 2 ||
+    typeof s?.queuedFlag !== "boolean" ||
+    typeof s?.cancelled !== "boolean" ||
+    typeof s?.expired !== "boolean" ||
+    typeof s?.executed !== "boolean" ||
+    !Number.isInteger(s?.execCount) ||
+    s.execCount < 0 ||
+    s.execCount > 2
+  ) {
+    throw new Error(`Invalid M5 state object: ${JSON.stringify(s)}`);
+  }
+  const qI = s.queuedFlag ? 1 : 0;
+  const cI = s.cancelled ? 1 : 0;
+  const expI = s.expired ? 1 : 0;
+  const exeI = s.executed ? 1 : 0;
+  return ((((((phaseI * 3 + s.votes) * 2 + qI) * 2 + cI) * 2 + expI) * 2 + exeI) * 3) + s.execCount;
+}
+
+function decodeM5State(id) {
+  if (!Number.isInteger(id) || id < 0 || id >= 864) {
+    throw new Error(`Invalid M5 stateId: ${id}`);
+  }
+  let x = id;
+  const ecI = x % 3;
+  x = Math.floor(x / 3);
+  const exeI = x % 2;
+  x = Math.floor(x / 2);
+  const expI = x % 2;
+  x = Math.floor(x / 2);
+  const cI = x % 2;
+  x = Math.floor(x / 2);
+  const qI = x % 2;
+  x = Math.floor(x / 2);
+  const votesI = x % 3;
+  x = Math.floor(x / 3);
+  const phaseI = x;
+  return {
+    phase: M5_PHASES[phaseI],
+    votes: votesI,
+    queuedFlag: qI !== 0,
+    cancelled: cI !== 0,
+    expired: expI !== 0,
+    executed: exeI !== 0,
+    execCount: ecI,
+  };
+}
+
+function encodeM6OptRev(v) {
+  if (v === null) return 0;
+  if (v === 1 || v === 2) return v;
+  throw new Error(`Invalid M6 optional revision: ${JSON.stringify(v)}`);
+}
+
+function encodeM6State(s) {
+  if (
+    (s?.stagedRevision !== 1 && s?.stagedRevision !== 2) ||
+    typeof s?.approved !== "boolean" ||
+    typeof s?.deployed !== "boolean"
+  ) {
+    throw new Error(`Invalid M6 state object: ${JSON.stringify(s)}`);
+  }
+  const srI = s.stagedRevision - 1;
+  const appI = s.approved ? 1 : 0;
+  const arI = encodeM6OptRev(s.approvedRevision);
+  const depI = s.deployed ? 1 : 0;
+  const drI = encodeM6OptRev(s.deployedRevision);
+  return (((srI * 2 + appI) * 3 + arI) * 2 + depI) * 3 + drI;
+}
+
+function decodeM6State(id) {
+  if (!Number.isInteger(id) || id < 0 || id >= 72) {
+    throw new Error(`Invalid M6 stateId: ${id}`);
+  }
+  let x = id;
+  const drI = x % 3;
+  x = Math.floor(x / 3);
+  const depI = x % 2;
+  x = Math.floor(x / 2);
+  const arI = x % 3;
+  x = Math.floor(x / 3);
+  const appI = x % 2;
+  x = Math.floor(x / 2);
+  const srI = x;
+  return {
+    stagedRevision: srI + 1,
+    approved: appI !== 0,
+    approvedRevision: arI === 0 ? null : arI,
+    deployed: depI !== 0,
+    deployedRevision: drI === 0 ? null : drI,
+  };
+}
+
+function encodeM7State(s) {
+  if (
+    typeof s?.allowRead !== "boolean" ||
+    typeof s?.allowPrivileged !== "boolean" ||
+    typeof s?.cachedPrivilegedGrant !== "boolean" ||
+    typeof s?.scopeRevoked !== "boolean" ||
+    typeof s?.readActionExecuted !== "boolean" ||
+    typeof s?.privilegedActionExecuted !== "boolean"
+  ) {
+    throw new Error(`Invalid M7 state object: ${JSON.stringify(s)}`);
+  }
+  const arI = s.allowRead ? 0 : 1;
+  const apI = s.allowPrivileged ? 0 : 1;
+  const cgI = s.cachedPrivilegedGrant ? 1 : 0;
+  const srI = s.scopeRevoked ? 1 : 0;
+  const raI = s.readActionExecuted ? 1 : 0;
+  const paI = s.privilegedActionExecuted ? 1 : 0;
+  return (((((arI * 2 + apI) * 2 + cgI) * 2 + srI) * 2 + raI) * 2) + paI;
+}
+
+function decodeM7State(id) {
+  if (!Number.isInteger(id) || id < 0 || id >= 64) {
+    throw new Error(`Invalid M7 stateId: ${id}`);
+  }
+  return {
+    allowRead: (id & 32) === 0,
+    allowPrivileged: (id & 16) === 0,
+    cachedPrivilegedGrant: (id & 8) !== 0,
+    scopeRevoked: (id & 4) !== 0,
+    readActionExecuted: (id & 2) !== 0,
+    privilegedActionExecuted: (id & 1) !== 0,
+  };
+}
+
 /**
- * Create a WASM step/check adapter for any curated Mode A model (M0-M3).
+ * Create a WASM step/check adapter for any curated Mode A model (M0-M7).
  *
  * @param {object} descriptor
  * @param {object} instanceHandle
@@ -377,6 +562,22 @@ export function createCuratedWasmDriver(descriptor, instanceHandle, opts = {}) {
     case "M3":
       encodeState = encodeM3State;
       decodeState = decodeM3State;
+      break;
+    case "M4":
+      encodeState = encodeM4State;
+      decodeState = decodeM4State;
+      break;
+    case "M5":
+      encodeState = encodeM5State;
+      decodeState = decodeM5State;
+      break;
+    case "M6":
+      encodeState = encodeM6State;
+      decodeState = decodeM6State;
+      break;
+    case "M7":
+      encodeState = encodeM7State;
+      decodeState = decodeM7State;
       break;
     default:
       throw new Error(`Unsupported curated model family: ${descriptor.shortId}`);

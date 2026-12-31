@@ -7,7 +7,7 @@
     "Single autonomous agent session initialized with both read and privileged tool scopes enabled.",
     "Agent may cache a privileged tool grant while privileged scope is active; session scope may be narrowed/revoked at any time before privileged execution.",
     "Guarded runtime invalidates cached grants immediately upon scope narrowing and checks active scope on every privileged invocation.",
-    "Verified by deterministic JS reference BFS oracle (models/reference-explorer.mjs) pending Path C Blood v0.0.24 WASM compilation."
+    "Compiled to a freestanding zero-import WebAssembly module via pinned Blood v0.0.24 + wasi-sdk-35.0 (`al9-engine-v1`) and cross-checked against `models/reference-explorer.mjs`."
   ],
   "bounds": {
     "maxStates": 100000,

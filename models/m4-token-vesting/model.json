@@ -7,7 +7,7 @@
     "Discrete monotonic slot horizon 0..3 with cliff at slot 1 and linear vesting schedule (slot 0 -> 0, slot 1 -> 1, slot 2 -> 2, slot 3 -> 3 tokens).",
     "Single beneficiary and single revocable vesting schedule with unit-sized claims.",
     "At most one revocation event; in the guarded model revocation freezes the claimable ceiling at vestedAt(slot).",
-    "Verified by deterministic JS reference BFS oracle (models/reference-explorer.mjs) pending Path C Blood v0.0.24 WASM compilation."
+    "Compiled to a freestanding zero-import WebAssembly module via pinned Blood v0.0.24 + wasi-sdk-35.0 (`al9-engine-v1`) and cross-checked against `models/reference-explorer.mjs`."
   ],
   "bounds": {
     "maxStates": 100000,
