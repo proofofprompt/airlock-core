@@ -18,6 +18,8 @@
     "demo": "node examples/cli-demo/demo.mjs",
     "demo:m3": "node examples/cli-demo/m3-demo.mjs",
     "hygiene": "node scripts/check-hygiene.mjs",
+    "release:rehearse": "node scripts/rehearse-release.mjs",
+    "test:release": "node scripts/test-release-rehearsal.mjs",
     "validate:artifacts": "bash scripts/validate-artifacts.sh",
     "validate": "bash scripts/validate.sh"
   }
