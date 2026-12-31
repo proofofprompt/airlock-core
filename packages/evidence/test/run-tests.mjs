@@ -33,6 +33,14 @@ import {
   sha256Bytes,
   canonicalHash,
   EVIDENCE_BUNDLE_SCHEMA,
+  EVIDENCE_SCHEMA_FAMILY,
+  SUPPORTED_SCHEMA_MAJOR,
+  SUPPORTED_SCHEMA_MINOR,
+  SUPPORTED_SCHEMA_VERSION,
+  SCHEMA_NEGOTIATION_STATUS,
+  SCHEMA_NEGOTIATION_CODES,
+  parseSchemaVersion,
+  negotiateSchemaVersion,
   MODES,
   VERDICTS,
   COMPATIBILITY_MESSAGES,
@@ -1236,6 +1244,350 @@ await test('privacy & schema: zero network/eval calls in packages/evidence/src a
         pat.test(code),
         false,
         `Forbidden network/eval API matched ${pat} in src/${file}`
+      );
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 9. Schema Version Negotiation Tests
+// ---------------------------------------------------------------------------
+
+await test('version: parseSchemaVersion & negotiateSchemaVersion enforce fail-closed major/minor & legacy rules', async () => {
+  assert.equal(EVIDENCE_SCHEMA_FAMILY, 'al9.evidence-bundle');
+  assert.equal(SUPPORTED_SCHEMA_MAJOR, 1);
+  assert.equal(SUPPORTED_SCHEMA_MINOR, 0);
+  assert.equal(SUPPORTED_SCHEMA_VERSION.schema, EVIDENCE_BUNDLE_SCHEMA);
+
+  // Native v1
+  const native = negotiateSchemaVersion('al9.evidence-bundle.v1');
+  assert.equal(native.ok, true);
+  assert.equal(native.status, SCHEMA_NEGOTIATION_STATUS.SUPPORTED);
+  assert.equal(native.code, SCHEMA_NEGOTIATION_CODES.NATIVE_V1);
+  assert.equal(native.requiresAdapter, false);
+  assert.deepEqual(native.parsed, {
+    family: 'al9.evidence-bundle',
+    major: 1,
+    minor: 0,
+    explicitMinor: false,
+    canonical: true,
+    raw: 'al9.evidence-bundle.v1',
+  });
+
+  // Unsupported major versions (v0, v2, v99)
+  for (const [schema, expectedMajor] of [
+    ['al9.evidence-bundle.v0', 0],
+    ['al9.evidence-bundle.v2', 2],
+    ['al9.evidence-bundle.v99', 99],
+  ]) {
+    const neg = negotiateSchemaVersion(schema);
+    assert.equal(neg.ok, false);
+    assert.equal(neg.status, SCHEMA_NEGOTIATION_STATUS.REJECTED);
+    assert.equal(neg.code, SCHEMA_NEGOTIATION_CODES.UNSUPPORTED_MAJOR_VERSION);
+    assert.equal(neg.parsed.major, expectedMajor);
+  }
+
+  // Unsupported minor versions (v1.1, v1.42) — fail-closed in v1.0 verifier
+  for (const [schema, expectedMinor] of [
+    ['al9.evidence-bundle.v1.1', 1],
+    ['al9.evidence-bundle.v1.42', 42],
+  ]) {
+    const neg = negotiateSchemaVersion(schema);
+    assert.equal(neg.ok, false);
+    assert.equal(neg.status, SCHEMA_NEGOTIATION_STATUS.REJECTED);
+    assert.equal(neg.code, SCHEMA_NEGOTIATION_CODES.UNSUPPORTED_MINOR_VERSION);
+    assert.equal(neg.parsed.major, 1);
+    assert.equal(neg.parsed.minor, expectedMinor);
+  }
+
+  // Non-canonical minor 0 (v1.0)
+  const nonCanon = negotiateSchemaVersion('al9.evidence-bundle.v1.0');
+  assert.equal(nonCanon.ok, false);
+  assert.equal(nonCanon.status, SCHEMA_NEGOTIATION_STATUS.REJECTED);
+  assert.equal(nonCanon.code, SCHEMA_NEGOTIATION_CODES.NON_CANONICAL_SCHEMA_VERSION);
+  assert.equal(parseSchemaVersion('al9.evidence-bundle.v1.0').canonical, false);
+
+  // Legacy schemas with allowLegacyAdapters true vs false
+  const legacyAllowed = negotiateSchemaVersion('airlock-nine.portable-export.v1', { allowLegacyAdapters: true });
+  assert.equal(legacyAllowed.ok, true);
+  assert.equal(legacyAllowed.status, SCHEMA_NEGOTIATION_STATUS.LEGACY_ADAPTATION_REQUIRED);
+  assert.equal(legacyAllowed.code, SCHEMA_NEGOTIATION_CODES.LEGACY_SCHEMA_SUPPORTED);
+  assert.equal(legacyAllowed.requiresAdapter, true);
+
+  const legacyDisabled = negotiateSchemaVersion('airlock-nine.portable-export.v1', { allowLegacyAdapters: false });
+  assert.equal(legacyDisabled.ok, false);
+  assert.equal(legacyDisabled.status, SCHEMA_NEGOTIATION_STATUS.REJECTED);
+  assert.equal(legacyDisabled.code, SCHEMA_NEGOTIATION_CODES.LEGACY_ADAPTERS_DISABLED);
+
+  // Missing / non-string and unrecognized schemas
+  for (const missing of [undefined, null, '', 123, {}]) {
+    const neg = negotiateSchemaVersion(missing);
+    assert.equal(neg.ok, false);
+    assert.equal(neg.code, SCHEMA_NEGOTIATION_CODES.MISSING_SCHEMA_VERSION);
+  }
+  const unknown = negotiateSchemaVersion('other.vendor.evidence.v1');
+  assert.equal(unknown.ok, false);
+  assert.equal(unknown.code, SCHEMA_NEGOTIATION_CODES.UNKNOWN_SCHEMA_VERSION);
+  assert.equal(parseSchemaVersion('other.vendor.evidence.v1'), null);
+
+  // parseAndValidateBundle exposes schemaNegotiation while preserving SCHEMA_REJECTED / UNKNOWN_SCHEMA_VERSION
+  const v2Bundle = structuredClone(modeAPassBuilt.bundle);
+  v2Bundle.schema = 'al9.evidence-bundle.v2';
+  const v2Res = await parseAndValidateBundle(JSON.stringify(v2Bundle));
+  assert.equal(v2Res.ok, false);
+  assert.equal(v2Res.status, REPLAY_STATUS.SCHEMA_REJECTED);
+  assert.equal(v2Res.code, 'UNKNOWN_SCHEMA_VERSION');
+  assert.equal(v2Res.schemaNegotiation.code, SCHEMA_NEGOTIATION_CODES.UNSUPPORTED_MAJOR_VERSION);
+  assert.equal(v2Res.errors[0].negotiationCode, SCHEMA_NEGOTIATION_CODES.UNSUPPORTED_MAJOR_VERSION);
+});
+
+// ---------------------------------------------------------------------------
+// 10. Publishable Positive & Negative Fixture Corpus Conformance Suite
+// ---------------------------------------------------------------------------
+
+await test('corpus: verifies all 22 positive & negative fixtures in test/fixtures/corpus/manifest.json against real Mode A WASMs', async () => {
+  const engineRoot = path.resolve(PKG_ROOT, '..', 'engine');
+  const engineMod = await import(new URL('../../engine/src/index.js', import.meta.url));
+  const { instantiateModel, runModelVerification, canonicalizeJson } = engineMod;
+
+  const corpusDir = path.join(FIXTURES_DIR, 'corpus');
+  const manifest = parseStrictJson(await fs.readFile(path.join(corpusDir, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.schema, 'al9.evidence-corpus-manifest.v1');
+  assert.equal(manifest.targetBundleSchema, EVIDENCE_BUNDLE_SCHEMA);
+
+  const positives = manifest.fixtures.filter((f) => f.category === 'positive');
+  const negatives = manifest.fixtures.filter((f) => f.category === 'negative');
+  assert.equal(positives.length, manifest.summary.positiveCount);
+  assert.equal(negatives.length, manifest.summary.negativeCount);
+  assert.equal(manifest.fixtures.length, manifest.summary.totalCount);
+  assert.ok(positives.length >= 6 && negatives.length >= 16);
+
+  // Load real compiled Blood v0.0.24 WASMs from packages/engine/dist/models/
+  const modelsManifest = JSON.parse(
+    await fs.readFile(path.join(engineRoot, 'dist', 'models-manifest.json'), 'utf8')
+  );
+  const metaByKey = new Map(modelsManifest.models.map((m) => [m.modelKey, m]));
+
+  const handles = {};
+  const runs = {};
+  for (const key of ['m0-teaching', 'm0-guarded', 'm3-teaching', 'm3-guarded']) {
+    const meta = metaByKey.get(key);
+    assert.ok(meta, `Missing ${key} in packages/engine/dist/models-manifest.json`);
+    const wasmBytes = await fs.readFile(path.join(engineRoot, meta.wasmPath));
+    handles[key] = await instantiateModel(wasmBytes, { expectedSha256: meta.wasmSha256 });
+    runs[key] = await runModelVerification(handles[key]);
+  }
+
+  const M3_ACTIONS_LIST = [
+    'approve_A',
+    'approve_B',
+    'approve_C',
+    'approve_D',
+    'rotate_replace_A',
+    'rotate_replace_B',
+    'rotate_replace_C',
+    'cancel',
+    'execute',
+  ];
+
+  // Build state-ID map for M3 teaching witness replay
+  const m3ByJson = new Map();
+  const m3ById = new Map();
+  for (const step of runs['m3-teaching'].witness.steps) {
+    m3ByJson.set(canonicalizeJson(step.state), step.stateId);
+    m3ById.set(step.stateId, step.state);
+  }
+
+  // Register trusted builds from the 4 positive Mode A bundles
+  const corpusRegistry = new TrustedBuildRegistry();
+
+  const posM0Teaching = parseStrictJson(
+    await fs.readFile(path.join(corpusDir, 'positive/m0-teaching-fail.bundle.json'), 'utf8')
+  );
+  corpusRegistry.registerFromBundle(posM0Teaching, {
+    wasmDriver: createWasmStepAdapter({
+      model_step: handles['m0-teaching'].inst.exports.model_step,
+      model_check_state: handles['m0-teaching'].inst.exports.model_check_state,
+      encodeState: m0EncodeState,
+      decodeState: m0DecodeState,
+      encodeAction: m0EncodeAction,
+      invariantId: 'M0_MUTUAL_EXCLUSION',
+    }),
+    runBfsShortestPath: async () => {
+      const fresh = await runModelVerification(handles['m0-teaching']);
+      return {
+        verdict: fresh.verdict,
+        witness: { stepCount: fresh.witnessStepCount, actions: fresh.witnessActions },
+      };
+    },
+    runFullExploration: async () => {
+      const fresh = await runModelVerification(handles['m0-teaching']);
+      return {
+        verdict: fresh.verdict,
+        terminationReason: fresh.terminationReason,
+        discoveredStates: fresh.discoveredStates,
+        examinedEdges: fresh.examinedEdges,
+        maxStateDepth: fresh.maxStateDepth,
+      };
+    },
+  });
+
+  const posM0Guarded = parseStrictJson(
+    await fs.readFile(path.join(corpusDir, 'positive/m0-guarded-pass.bundle.json'), 'utf8')
+  );
+  corpusRegistry.registerFromBundle(posM0Guarded, {
+    wasmDriver: createWasmStepAdapter({
+      model_step: handles['m0-guarded'].inst.exports.model_step,
+      model_check_state: handles['m0-guarded'].inst.exports.model_check_state,
+      encodeState: m0EncodeState,
+      decodeState: m0DecodeState,
+      encodeAction: m0EncodeAction,
+      invariantId: 'M0_MUTUAL_EXCLUSION',
+    }),
+    runFullExploration: async () => {
+      const fresh = await runModelVerification(handles['m0-guarded']);
+      return {
+        verdict: fresh.verdict,
+        terminationReason: 'EXHAUSTED',
+        discoveredStates: fresh.discoveredStates,
+        examinedEdges: fresh.examinedEdges,
+        maxStateDepth: fresh.maxStateDepth,
+      };
+    },
+  });
+
+  const posM3Teaching = parseStrictJson(
+    await fs.readFile(path.join(corpusDir, 'positive/m3-teaching-fail.bundle.json'), 'utf8')
+  );
+  corpusRegistry.registerFromBundle(posM3Teaching, {
+    wasmDriver: createWasmStepAdapter({
+      model_step: handles['m3-teaching'].inst.exports.model_step,
+      model_check_state: handles['m3-teaching'].inst.exports.model_check_state,
+      encodeState: (s) => {
+        const id = m3ByJson.get(canonicalizeJson(s));
+        if (id === undefined) throw new Error(`Unmapped M3 state: ${JSON.stringify(s)}`);
+        return id;
+      },
+      decodeState: (id) => {
+        const st = m3ById.get(id);
+        if (!st) throw new Error(`Unmapped M3 stateId: ${id}`);
+        return st;
+      },
+      encodeAction: (a) => M3_ACTIONS_LIST.indexOf(a),
+      invariantId: 'M3_QUALIFYING_QUORUM',
+    }),
+    runBfsShortestPath: async () => {
+      const fresh = await runModelVerification(handles['m3-teaching']);
+      return {
+        verdict: fresh.verdict,
+        witness: { stepCount: fresh.witnessStepCount, actions: fresh.witnessActions },
+      };
+    },
+  });
+
+  const posM3Guarded = parseStrictJson(
+    await fs.readFile(path.join(corpusDir, 'positive/m3-guarded-pass.bundle.json'), 'utf8')
+  );
+  corpusRegistry.registerFromBundle(posM3Guarded, {
+    runFullExploration: async () => {
+      const fresh = await runModelVerification(handles['m3-guarded']);
+      return {
+        verdict: fresh.verdict,
+        terminationReason: 'EXHAUSTED',
+        discoveredStates: fresh.discoveredStates,
+        examinedEdges: fresh.examinedEdges,
+        maxStateDepth: fresh.maxStateDepth,
+      };
+    },
+  });
+
+  // Verify every single fixture indexed in manifest.json
+  for (const fixture of manifest.fixtures) {
+    const rawText = await fs.readFile(path.join(corpusDir, fixture.file), 'utf8');
+
+    if (fixture.kind === 'jcs-vectors') {
+      const vecDoc = parseStrictJson(rawText);
+      assert.equal(vecDoc.schema, 'al9.jcs-test-vectors.v1');
+      assert.ok(vecDoc.vectors.length >= 5);
+      for (const vec of vecDoc.vectors) {
+        const { canonical, digest } = await canonicalHash(vec.input);
+        assert.equal(canonical, vec.expectedCanonicalJson, `JCS text mismatch for ${vec.id}`);
+        assert.equal(
+          Buffer.from(canonical, 'utf8').toString('hex'),
+          vec.expectedUtf8Hex,
+          `JCS UTF-8 hex mismatch for ${vec.id}`
+        );
+        assert.equal(digest, vec.expectedSha256, `JCS SHA-256 mismatch for ${vec.id}`);
+      }
+      continue;
+    }
+
+    // 1. Integrity & schema negotiation check
+    const integrityRes = await parseAndValidateBundle(rawText);
+    assert.equal(
+      integrityRes.status,
+      fixture.expected.integrityStatus,
+      `[${fixture.id}] integrityStatus mismatch (got ${integrityRes.status}, expected ${fixture.expected.integrityStatus})`
+    );
+    assert.equal(
+      integrityRes.code,
+      fixture.expected.integrityCode,
+      `[${fixture.id}] integrityCode mismatch (got ${integrityRes.code}, expected ${fixture.expected.integrityCode})`
+    );
+    if (fixture.expected.negotiationCode !== null) {
+      assert.equal(
+        integrityRes.schemaNegotiation?.code,
+        fixture.expected.negotiationCode,
+        `[${fixture.id}] negotiationCode mismatch`
+      );
+    }
+
+    // 2. Full Mode A replay + shortest-path + exhaustive recheck
+    const replayRes = await verifyModeABundle(rawText, {
+      trustedBuilds: corpusRegistry,
+      confirmShortestPath: true,
+      recheckPass: true,
+    });
+    assert.equal(
+      replayRes.status,
+      fixture.expected.replayStatus,
+      `[${fixture.id}] replayStatus mismatch (got ${replayRes.status}, expected ${fixture.expected.replayStatus})`
+    );
+    assert.equal(
+      replayRes.code,
+      fixture.expected.replayCode,
+      `[${fixture.id}] replayCode mismatch (got ${replayRes.code}, expected ${fixture.expected.replayCode})`
+    );
+    assert.equal(
+      replayRes.shortestPath.status,
+      fixture.expected.shortestPathStatus,
+      `[${fixture.id}] shortestPathStatus mismatch (got ${replayRes.shortestPath.status}, expected ${fixture.expected.shortestPathStatus})`
+    );
+
+    if (fixture.expected.replayStatus === REPLAY_STATUS.UNKNOWN_BUILD) {
+      assert.equal(replayRes.message, COMPATIBILITY_MESSAGES.MATCHING_BUILD_UNAVAILABLE);
+    }
+
+    if (fixture.expected.exhaustiveRecheckStatus === REPLAY_STATUS.INCOMPLETE_UNVERIFIED) {
+      assert.equal(replayRes.status, REPLAY_STATUS.INCOMPLETE_UNVERIFIED);
+    } else if (fixture.expected.exhaustiveRecheckStatus !== 'NOT_APPLICABLE') {
+      assert.equal(
+        replayRes.passRecheck.status,
+        fixture.expected.exhaustiveRecheckStatus,
+        `[${fixture.id}] exhaustiveRecheckStatus mismatch`
+      );
+    }
+
+    // 3. Explicit PASS_UNRECHECKED vs PASS_RECHECKED orthogonal check
+    if (fixture.expected.replayStatusWithoutRecheck) {
+      const uncheckedRes = await verifyModeABundle(rawText, {
+        trustedBuilds: corpusRegistry,
+        recheckPass: false,
+      });
+      assert.equal(
+        uncheckedRes.status,
+        fixture.expected.replayStatusWithoutRecheck,
+        `[${fixture.id}] replayStatusWithoutRecheck mismatch`
       );
     }
   }

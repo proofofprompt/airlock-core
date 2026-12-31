@@ -22,6 +22,7 @@ packages/evidence/
 │   ├── index.js          # Unified ES module entrypoint (re-exports all public APIs)
 │   ├── strict-json.js    # Strict RFC 8259 JSON parser (duplicate keys incl. __proto__, lone surrogates, 1 MiB cap)
 │   ├── jcs.js            # Complete RFC 8785 JCS canonicalizer + WebCrypto/node:crypto SHA-256
+│   ├── version.js        # Deterministic schema version parser & fail-closed negotiation
 │   ├── constants.js      # Schema/status constants, deterministic core extraction, computeBundleDigests, computeStateDiff
 │   ├── validator.js      # Schema, digest, finite-domain, and Solana u64 decimal string validators
 │   ├── bundle.js         # Deterministic createEvidenceBundle assembler
@@ -29,7 +30,9 @@ packages/evidence/
 │   ├── summary.js        # Human-readable Markdown/plain-text audit summary formatter
 │   └── replay.js         # Unified Mode A + Mode B independent replay & re-verification engine
 └── test/
-    └── run-tests.mjs     # Comprehensive automated test suite (28 tests incl. Python 3.11 cross-check)
+    ├── run-tests.mjs     # Comprehensive automated test suite (30 tests incl. Python cross-check & 22-fixture corpus)
+    └── fixtures/
+        └── corpus/       # Publishable positive & negative conformance corpus + manifest.json
 ```
 
 ---
@@ -70,6 +73,13 @@ Import either from the root entrypoint (`packages/evidence/src/index.js`) or ind
 - `computeStateDiff(prevState, nextState)` → `Array<{ field, from, to }>`
 - `canonicalValuesEqual(a, b)` → `boolean`
 - `createEvidenceBundle({ mode, model, engine, limits, report, witness = null, nonDeterministicObservation })` → `Promise<{ bundle, digests, canonicalJson, deterministicJson, prettyJson }>`
+
+### 2.3a `version.js` (`@al9/evidence/version`)
+- `EVIDENCE_SCHEMA_FAMILY` (`"al9.evidence-bundle"`), `SUPPORTED_SCHEMA_MAJOR` (`1`), `SUPPORTED_SCHEMA_MINOR` (`0`), `SUPPORTED_SCHEMA_VERSION`
+- `SCHEMA_NEGOTIATION_STATUS` (`SUPPORTED`, `LEGACY_ADAPTATION_REQUIRED`, `REJECTED`)
+- `SCHEMA_NEGOTIATION_CODES` (`NATIVE_V1`, `LEGACY_SCHEMA_SUPPORTED`, `LEGACY_ADAPTERS_DISABLED`, `MISSING_SCHEMA_VERSION`, `NON_CANONICAL_SCHEMA_VERSION`, `UNSUPPORTED_MAJOR_VERSION`, `UNSUPPORTED_MINOR_VERSION`, `UNKNOWN_SCHEMA_VERSION`)
+- `parseSchemaVersion(schema)` — parses `al9.evidence-bundle.v<major>[.<minor>]` identifiers.
+- `negotiateSchemaVersion(schema, { allowLegacyAdapters = true } = {})` — deterministic fail-closed version negotiation.
 
 ### 2.4 `validator.js` (`@al9/evidence/validator`)
 - `MAX_U64_BIGINT` (`18446744073709551615n`)

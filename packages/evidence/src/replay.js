@@ -362,6 +362,7 @@ export async function verifyModeABundle(input, options = {}) {
     recomputedDigests: parsedRes.recomputedDigests,
     legacyAdapted: parsedRes.legacyAdapted,
     originalSchema: parsedRes.originalSchema,
+    schemaNegotiation: parsedRes.schemaNegotiation ?? null,
     buildCompatibility: {
       checked: false,
       compatible: false,
@@ -682,6 +683,7 @@ export async function verifyModeBBundle(input, options = {}) {
     reproductionStatus: 'NOT_RUN',
     legacyAdapted: parsedRes.legacyAdapted,
     originalSchema: parsedRes.originalSchema,
+    schemaNegotiation: parsedRes.schemaNegotiation ?? null,
     runtimeCompatibility: {
       checked: false,
       compilerCompatible: false,
