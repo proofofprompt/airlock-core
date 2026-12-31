@@ -217,6 +217,8 @@ See [solana/README.md](solana/README.md) and [THIRD-PARTY-NOTICES.txt](THIRD-PAR
 - [docs/BENCHMARK-METHODOLOGY.md](docs/BENCHMARK-METHODOLOGY.md) — Separated Mode A/B and Native/Node/Browser benchmarks
 - [docs/KNOWN-LIMITATIONS.md](docs/KNOWN-LIMITATIONS.md) — Toolchain maturity, AOT NO-GO, non-audit boundaries
 - [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) — Pinned toolchains, SHA-256 verification, and source rebuilds
+- [docs/PACKAGE-INVENTORY.md](docs/PACKAGE-INVENTORY.md) — Package ownership, build inputs, format versions, `SHA256SUMS`, and rollback procedure
+- [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md) — Issue triage, format-change proposals, review roles, onboarding timings, and starter tasks
 
 ---
 

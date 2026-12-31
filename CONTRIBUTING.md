@@ -26,10 +26,10 @@ git commit -s -m "fix(evidence): reject trailing bytes in strict JSON parser"
 1. Fork the repository and create a topic branch from `main`.
 2. Make focused, minimal changes. Keep core packages (`@al9/engine`, `@al9/authoring`, `@al9/evidence`, `@airlock-nine/snapshots`) strictly **zero third-party runtime dependencies**.
 3. Never commit secrets, keypairs, `.env` files, or binary artifacts exceeding `10 MiB` (such as generated Mode B `.wasm` or `.vfs` files).
-4. Run the full validation suite before opening a pull request:
+4. Run the full offline validation suite before opening a pull request:
 
 ```bash
-npm run validate
+npm run validate:artifacts
 ```
 
 If you have built the optional Mode B binaries locally (`packages/authoring/dist/`), also run:
@@ -37,6 +37,23 @@ If you have built the optional Mode B binaries locally (`packages/authoring/dist
 ```bash
 npm run test:authoring
 ```
+
+For detailed onboarding timings, issue triage, format-change proposals, independent review roles, and starter tasks, see [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md).
+
+---
+
+## Issue Triage, Format Changes & Review Roles
+
+- **Issue Triage:** Bug reports and enhancements are triaged by package (`pkg:engine`, `pkg:evidence`, `pkg:authoring`, `pkg:snapshots`, `area:solana`, `area:docs`), type, and priority (`P0`–`P2`). See [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md#2-issue-triage-workflow).
+- **Format-Change Proposals:** Any change affecting `al9-engine-v1`, `al9.evidence-bundle.v1`, `al9.merkle.v1`, or `AL9VFS1` requires a `format-change` proposal issue, deterministic golden vectors, cross-implementation parity checks, and dual sign-off before merge. See [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md#3-format-change-proposal-process) and [docs/PACKAGE-INVENTORY.md](docs/PACKAGE-INVENTORY.md).
+- **Independent Review Roles:** Changes to verification semantics, canonical formats, or public scientific claims require independent review across Domain Maintainer, Determinism & Format Reviewer, and Scientific Integrity Reviewer roles. See [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md#4-independent-review-roles).
+- **Starter Tasks:** New contributors can pick up well-scoped offline starter tasks listed in [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md#6-concrete-starter-tasks-for-new-contributors).
+
+---
+
+## Security & Private Vulnerability Disclosure
+
+Do **not** open public issues or pull requests for security vulnerabilities (including non-false-pass violations, digest/replay integrity bypasses, Merkle verification mismatches, or experimental Solana program bugs). Follow the private disclosure process in [SECURITY.md](SECURITY.md) (`hello@airlocknine.com`).
 
 ---
 
