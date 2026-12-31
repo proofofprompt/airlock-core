@@ -1,0 +1,51 @@
+{
+  "schema": "al9.model-package.v1",
+  "id": "M4-token-vesting",
+  "name": "M4 · Token Vesting",
+  "plainLanguageRule": "Beneficiary cannot claim tokens before cliff slot and cumulative claimed tokens must never exceed vested entitlement after revocation.",
+  "assumptions": [
+    "Discrete monotonic slot horizon 0..3 with cliff at slot 1 and linear vesting schedule (slot 0 -> 0, slot 1 -> 1, slot 2 -> 2, slot 3 -> 3 tokens).",
+    "Single beneficiary and single revocable vesting schedule with unit-sized claims.",
+    "At most one revocation event; in the guarded model revocation freezes the claimable ceiling at vestedAt(slot).",
+    "Verified by deterministic JS reference BFS oracle (models/reference-explorer.mjs) pending Path C Blood v0.0.24 WASM compilation."
+  ],
+  "bounds": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64
+  },
+  "exclusions": [
+    "Excludes SPL token accounts, PDA derivation, clock sysvar drift, CPI side effects, and arbitrary u64 arithmetic widths.",
+    "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode."
+  ],
+  "invariants": [
+    {
+      "id": "M4_VESTING_CAP",
+      "formula": "!claimedBeforeCliff && claimed <= (revoked ? vestedAtRevocation : vestedAt(slot))",
+      "description": "Beneficiary cannot claim tokens before cliff slot (slot 1) and cumulative claimed tokens must never exceed vested entitlement after revocation."
+    }
+  ],
+  "variants": {
+    "guarded": {
+      "expectedVerdict": "PASS",
+      "modelPath": "models/guarded.blood",
+      "evidenceBundlePath": "evidence/guarded.evidence.json",
+      "expectedDiscoveredStates": 30,
+      "expectedExaminedEdges": 42,
+      "expectedMaxStateDepth": 7
+    },
+    "teaching": {
+      "expectedVerdict": "FAIL",
+      "expectedViolatedInvariantId": "M4_VESTING_CAP",
+      "expectedWitnessActions": [
+        "revoke",
+        "tick",
+        "claim_one"
+      ],
+      "modelPath": "models/teaching.blood",
+      "evidenceBundlePath": "evidence/teaching.evidence.json"
+    }
+  },
+  "regressionTestPath": "../test/m4-m7.test.mjs",
+  "nonAuditDisclosure": "Finite-model verification checks the declared finite-state Blood model under its explicit bounds and assumptions only; it does NOT audit, prove, or guarantee deployed Solana Rust/BPF smart-contract bytecode or off-model runtime behavior."
+}

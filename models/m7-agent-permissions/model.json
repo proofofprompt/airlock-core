@@ -1,0 +1,51 @@
+{
+  "schema": "al9.model-package.v1",
+  "id": "M7-agent-permissions",
+  "name": "M7 · Autonomous Agent Permissions",
+  "plainLanguageRule": "An autonomous agent may execute a privileged tool action only if the tool is in its active session allowlist and has not been revoked/narrowed.",
+  "assumptions": [
+    "Single autonomous agent session initialized with both read and privileged tool scopes enabled.",
+    "Agent may cache a privileged tool grant while privileged scope is active; session scope may be narrowed/revoked at any time before privileged execution.",
+    "Guarded runtime invalidates cached grants immediately upon scope narrowing and checks active scope on every privileged invocation.",
+    "Verified by deterministic JS reference BFS oracle (models/reference-explorer.mjs) pending Path C Blood v0.0.24 WASM compilation."
+  ],
+  "bounds": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64
+  },
+  "exclusions": [
+    "Excludes OS-level sandboxing, prompt-injection detection, network egress filtering, and multi-agent delegation chains.",
+    "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode or host agent runtimes."
+  ],
+  "invariants": [
+    {
+      "id": "M7_ACTIVE_SCOPE_ONLY",
+      "formula": "!privilegedActionExecuted || (allowPrivileged && !scopeRevoked)",
+      "description": "An autonomous agent may execute a privileged tool action only if the tool is in its active session allowlist and has not been revoked/narrowed."
+    }
+  ],
+  "variants": {
+    "guarded": {
+      "expectedVerdict": "PASS",
+      "modelPath": "models/guarded.blood",
+      "evidenceBundlePath": "evidence/guarded.evidence.json",
+      "expectedDiscoveredStates": 10,
+      "expectedExaminedEdges": 15,
+      "expectedMaxStateDepth": 3
+    },
+    "teaching": {
+      "expectedVerdict": "FAIL",
+      "expectedViolatedInvariantId": "M7_ACTIVE_SCOPE_ONLY",
+      "expectedWitnessActions": [
+        "cache_privileged_grant",
+        "narrow_revoke_privileged",
+        "exec_privileged_tool"
+      ],
+      "modelPath": "models/teaching.blood",
+      "evidenceBundlePath": "evidence/teaching.evidence.json"
+    }
+  },
+  "regressionTestPath": "../test/m4-m7.test.mjs",
+  "nonAuditDisclosure": "Finite-model verification checks the declared finite-state Blood model under its explicit bounds and assumptions only; it does NOT audit, prove, or guarantee deployed Solana Rust/BPF smart-contract bytecode or off-model runtime behavior."
+}

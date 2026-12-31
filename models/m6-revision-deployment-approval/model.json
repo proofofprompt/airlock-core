@@ -1,0 +1,51 @@
+{
+  "schema": "al9.model-package.v1",
+  "id": "M6-revision-deployment-approval",
+  "name": "M6 · Revision-Bound Deployment Approval",
+  "plainLanguageRule": "Production deployment of revision R requires an active approval bound specifically to revision R; editing/staging a new revision invalidates prior approvals.",
+  "assumptions": [
+    "Single deployment pipeline staging monotonic revisions 1 and 2, with at most one production deployment.",
+    "Approval actions bind an approval record to the currently staged revision.",
+    "Staging a new revision (edit_to_rev2) must invalidate any approval granted for a previous revision.",
+    "Verified by deterministic JS reference BFS oracle (models/reference-explorer.mjs) pending Path C Blood v0.0.24 WASM compilation."
+  ],
+  "bounds": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64
+  },
+  "exclusions": [
+    "Excludes cryptographic signature verification, CI/CD runner compromise, rollback workflows, and multi-environment promotion.",
+    "Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode or CI/CD infrastructure."
+  ],
+  "invariants": [
+    {
+      "id": "M6_REVISION_BOUND_APPROVAL",
+      "formula": "!deployed || (approved && deployedRevision == approvedRevision)",
+      "description": "Production deployment of revision R requires an active approval bound specifically to revision R; editing/staging a new revision invalidates prior approvals."
+    }
+  ],
+  "variants": {
+    "guarded": {
+      "expectedVerdict": "PASS",
+      "modelPath": "models/guarded.blood",
+      "evidenceBundlePath": "evidence/guarded.evidence.json",
+      "expectedDiscoveredStates": 6,
+      "expectedExaminedEdges": 6,
+      "expectedMaxStateDepth": 3
+    },
+    "teaching": {
+      "expectedVerdict": "FAIL",
+      "expectedViolatedInvariantId": "M6_REVISION_BOUND_APPROVAL",
+      "expectedWitnessActions": [
+        "approve_rev1",
+        "edit_to_rev2",
+        "deploy"
+      ],
+      "modelPath": "models/teaching.blood",
+      "evidenceBundlePath": "evidence/teaching.evidence.json"
+    }
+  },
+  "regressionTestPath": "../test/m4-m7.test.mjs",
+  "nonAuditDisclosure": "Finite-model verification checks the declared finite-state Blood model under its explicit bounds and assumptions only; it does NOT audit, prove, or guarantee deployed Solana Rust/BPF smart-contract bytecode or off-model runtime behavior."
+}
