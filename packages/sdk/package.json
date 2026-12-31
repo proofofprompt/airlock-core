@@ -1,0 +1,29 @@
+{
+  "name": "@al9/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Minimal zero-dependency TypeScript/ESM SDK for Airlock Core Mode A verification, canonical evidence replay, summarization, and trace conformance hooks.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/proofofprompt/airlock-core.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/proofofprompt/airlock-core/tree/main/packages/sdk",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/sdk.test.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
