@@ -426,7 +426,8 @@ await test('python-consumer: strict RFC 8259 JSON parser rejects duplicate keys,
 // 3. Independent Python Consumer: Full M0-M3 + Fixture Bundle Parity
 // ---------------------------------------------------------------------------
 
-await test('python-consumer: verifies all 8 M0-M3 Mode A bundles + 2 adapted @al9/evidence fixtures with 100% 5-digest & canonical-byte parity', async () => {
+await test('python-consumer: verifies all 16 M0-M7 Mode A bundles + 2 adapted @al9/evidence fixtures with 100% 5-digest & canonical-byte parity', async () => {
+  assert.equal(modeA.bundles.size, 16, 'Expected 16 curated Mode A bundles (M0-M7)');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'al9-core-013-interop-'));
   try {
     const expectedByFile = new Map();
@@ -471,8 +472,9 @@ await test('python-consumer: verifies all 8 M0-M3 Mode A bundles + 2 adapted @al
     assert.equal(report.schema, 'al9.interop-report.v1');
     assert.equal(report.consumer.language, 'python');
     assert.deepEqual(report.consumer.thirdPartyDependencies, []);
-    assert.equal(report.summary.totalBundles, 10);
-    assert.equal(report.summary.passed, 10);
+    const expectedTotal = modeA.bundles.size + fixtureFiles.length;
+    assert.equal(report.summary.totalBundles, expectedTotal);
+    assert.equal(report.summary.passed, expectedTotal);
     assert.equal(report.summary.failed, 0);
     assert.deepEqual(report.discrepancies, []);
 
@@ -557,6 +559,14 @@ await test('python-consumer: rejects negative tamper & non-false-pass violations
   assert.equal(pyRes.status, 1);
   assert.equal(pyRes.json.results[0].status, 'DIGEST_REJECTED');
   assert.equal(pyRes.json.results[0].code, 'TAMPERED_SOURCE_DIGEST');
+
+  // 7. Boolean step.index (Python True == 1 edge case) must be rejected
+  const boolStepIndex = structuredClone(failBundle);
+  boolStepIndex.witness.steps[0].index = true;
+  pyRes = runPythonVerifier(['-'], JSON.stringify(boolStepIndex));
+  assert.equal(pyRes.status, 1);
+  assert.equal(pyRes.json.results[0].status, 'SCHEMA_REJECTED');
+  assert.equal(pyRes.json.results[0].code, 'INVALID_STEP_INDEX');
 });
 
 console.log(`\nCORE-013 Interoperability Test Summary: ${passed} passed, ${failed} failed.`);

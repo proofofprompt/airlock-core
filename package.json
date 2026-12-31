@@ -22,7 +22,7 @@
     "test:models": "node --test models/test/m4-m7.test.mjs",
     "test:sdk": "node --test packages/sdk/test/sdk.test.mjs",
     "test:action": "node scripts/test-github-action.mjs",
-    "test:interop": "node tools/interop/test/run-tests.mjs",
+    "test:interop": "node tools/interop/test/run-tests.mjs && node tools/interop/test/integration-corpus.test.mjs",
     "test:conformance": "node tools/conformance/test/run-tests.mjs",
     "test:all": "npm run test:evidence && npm run test:engine && npm run test:snapshots && npm run test:cli && npm run test:model-template && npm run test:models && npm run test:sdk && npm run test:action && npm run test:interop && npm run test:conformance",
     "validate:model": "node tools/model-template/validate-model.mjs",

@@ -356,7 +356,7 @@ process.stdout.write(
 
       const sdkOut = JSON.parse(exec.stdout);
 
-      // 4. Assert curated model registry
+      // 4. Assert curated model registry (all 16 compiled M0-M7 models)
       assert.deepEqual(sdkOut.curatedModelKeys, [
         "m0-guarded",
         "m0-teaching",
@@ -366,6 +366,14 @@ process.stdout.write(
         "m2-teaching",
         "m3-guarded",
         "m3-teaching",
+        "m4-guarded",
+        "m4-teaching",
+        "m5-guarded",
+        "m5-teaching",
+        "m6-guarded",
+        "m6-teaching",
+        "m7-guarded",
+        "m7-teaching",
       ]);
 
       // 5. Assert BIT-FOR-BIT parity with CLI fixtures across all 5 scenarios
@@ -468,7 +476,7 @@ process.stdout.write(
 describe("@al9/sdk — Unit & Contract Tests", () => {
   test("listCuratedModels returns immutable descriptors with SHA-256 hashes", () => {
     const models = listCuratedModels();
-    assert.equal(models.length, 8);
+    assert.equal(models.length, 16);
     assert.equal(Object.isFrozen(models), true);
     for (const m of models) {
       assert.match(m.wasmSha256, /^[0-9a-f]{64}$/);

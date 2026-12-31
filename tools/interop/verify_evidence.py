@@ -83,9 +83,9 @@ def parse_strict_json(
 ) -> Any:
     if not isinstance(text, str):
         raise StrictJsonError("INVALID_INPUT", "JSON input must be a string.")
-    if not isinstance(max_bytes, int) or max_bytes < 1:
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
         raise StrictJsonError("INVALID_OPTION", "max_bytes must be a positive integer.")
-    if not isinstance(max_depth, int) or max_depth < 1:
+    if isinstance(max_depth, bool) or not isinstance(max_depth, int) or max_depth < 1:
         raise StrictJsonError("INVALID_OPTION", "max_depth must be a positive integer.")
 
     # Check raw lone surrogates before UTF-8 encoding
@@ -1075,7 +1075,7 @@ def validate_bundle_structure(bundle: Any) -> List[Dict[str, str]]:
                         spath,
                         errors,
                     )
-                    if step.get("index") != i + 1:
+                    if isinstance(step.get("index"), bool) or step.get("index") != i + 1:
                         errors.append(
                             {
                                 "code": "INVALID_STEP_INDEX",
