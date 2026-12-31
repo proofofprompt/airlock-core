@@ -1,0 +1,43 @@
+{
+  "schema": "al9.model-package.v1",
+  "id": "M4-replace-with-model-id",
+  "name": "M4 · Replace With Model Name",
+  "plainLanguageRule": "State the exact plain-language safety rule enforced by the guarded model and violated by the teaching model.",
+  "assumptions": [
+    "List each finite-state modeling assumption explicitly (discrete domains, atomic transitions, actor roles)."
+  ],
+  "bounds": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64
+  },
+  "exclusions": [
+    "List behaviors, runtime mechanics, and protocol features explicitly excluded from this abstraction."
+  ],
+  "invariants": [
+    {
+      "id": "M4_PRIMARY_INVARIANT",
+      "formula": "replace_with_boolean_predicate",
+      "description": "Describe the safety invariant checked across every reachable state."
+    }
+  ],
+  "variants": {
+    "guarded": {
+      "expectedVerdict": "PASS",
+      "modelPath": "models/guarded.blood",
+      "evidenceBundlePath": "evidence/guarded.evidence.json"
+    },
+    "teaching": {
+      "expectedVerdict": "FAIL",
+      "expectedViolatedInvariantId": "M4_PRIMARY_INVARIANT",
+      "expectedWitnessActions": [
+        "replace_action_1",
+        "replace_action_2"
+      ],
+      "modelPath": "models/teaching.blood",
+      "evidenceBundlePath": "evidence/teaching.evidence.json"
+    }
+  },
+  "regressionTestPath": "test/regression.test.mjs",
+  "nonAuditDisclosure": "Finite-model verification checks the declared finite-state Blood model under its explicit bounds and assumptions only; it does NOT audit, prove, or guarantee deployed Solana Rust/BPF smart-contract bytecode or off-model runtime behavior."
+}

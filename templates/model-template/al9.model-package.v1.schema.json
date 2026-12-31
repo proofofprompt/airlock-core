@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://airlock.dev/schemas/al9.model-package.v1.schema.json",
+  "title": "Airlock Core Model Package Manifest (al9.model-package.v1)",
+  "description": "Canonical specification for a self-contained finite-state reference model package containing plain-language rule, formal models, assumptions, bounds, exclusions, invariants, guarded PASS and teaching FAIL variants with reproducible al9.evidence-bundle.v1 evidence, and mandatory non-audit disclosure.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "plainLanguageRule",
+    "assumptions",
+    "bounds",
+    "exclusions",
+    "invariants",
+    "variants",
+    "nonAuditDisclosure"
+  ],
+  "properties": {
+    "schema": {
+      "const": "al9.model-package.v1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable canonical model identifier (e.g., M0-two-door-airlock)."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable title for the reference model."
+    },
+    "plainLanguageRule": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Plain-language statement of the safety property enforced by the model."
+    },
+    "assumptions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Explicit modeling assumptions required for the finite-state abstraction."
+    },
+    "bounds": {
+      "type": "object",
+      "required": ["maxStates", "maxEdges", "maxDepth"],
+      "properties": {
+        "maxStates": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxEdges": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxDepth": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "description": "Explicit finite exploration bounds used for verification."
+    },
+    "exclusions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Explicit out-of-scope behaviors, runtime mechanics, and non-goals excluded from the model."
+    },
+    "invariants": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "description"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "formula": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "description": "Non-empty list of formal invariants checked across all reachable states."
+    },
+    "variants": {
+      "type": "object",
+      "required": ["guarded", "teaching"],
+      "properties": {
+        "guarded": {
+          "type": "object",
+          "required": ["expectedVerdict", "modelPath", "evidenceBundlePath"],
+          "properties": {
+            "expectedVerdict": {
+              "const": "PASS"
+            },
+            "modelPath": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidenceBundlePath": {
+              "type": "string",
+              "minLength": 1
+            },
+            "expectedDiscoveredStates": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "expectedExaminedEdges": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "expectedMaxStateDepth": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "teaching": {
+          "type": "object",
+          "required": [
+            "expectedVerdict",
+            "expectedViolatedInvariantId",
+            "expectedWitnessActions",
+            "modelPath",
+            "evidenceBundlePath"
+          ],
+          "properties": {
+            "expectedVerdict": {
+              "const": "FAIL"
+            },
+            "expectedViolatedInvariantId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "expectedWitnessActions": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "modelPath": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidenceBundlePath": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "regressionTestPath": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional relative path to model-specific regression test script."
+    },
+    "nonAuditDisclosure": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Mandatory disclosure stating that finite-state model verification does not audit deployed smart-contract bytecode or runtime execution."
+    }
+  }
+}

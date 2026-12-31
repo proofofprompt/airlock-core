@@ -1,0 +1,85 @@
+// @model-id: M0-two-door-airlock
+// @title: M0 · Two-Door Airlock (Teaching — FAIL)
+// @variant: teaching
+// @domain: inner ∈ {false, true}, outer ∈ {false, true} (4 states)
+// @assumption: Teaching variant sets `guarded: false`, omitting the opposite-door interlock guard.
+// @exclusion: Physical pressure sensors, mechanical latch timing, and actuator faults are excluded.
+// @invariant: M0_MUTUAL_EXCLUSION :: !(inner && outer)
+// @actions: open_inner, open_outer, close_inner, close_outer
+namespace m0_airlock_teaching;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct DoorState {
+    pub inner: bool,
+    pub outer: bool,
+}
+
+@derive(Eq, Copy, Show)
+pub enum DoorAction {
+    OpenInner,
+    OpenOuter,
+    CloseInner,
+    CloseOuter,
+}
+
+@derive(Copy)
+pub struct DoorModel {
+    pub guarded: bool,
+}
+
+fn action_label(a: DoorAction) -> str {
+    match a {
+        .OpenInner => "open_inner",
+        .OpenOuter => "open_outer",
+        .CloseInner => "close_inner",
+        .CloseOuter => "close_outer",
+    }
+}
+
+fn step_door(m: DoorModel, s: DoorState, a: DoorAction) -> Option<DoorState> {
+    match a {
+        .OpenInner => {
+            if s.inner || (m.guarded && s.outer) { return Option.None }
+            Option.Some(DoorState { inner: true, outer: s.outer })
+        }
+        .OpenOuter => {
+            if s.outer || (m.guarded && s.inner) { return Option.None }
+            Option.Some(DoorState { inner: s.inner, outer: true })
+        }
+        .CloseInner => {
+            if !s.inner { return Option.None }
+            Option.Some(DoorState { inner: false, outer: s.outer })
+        }
+        .CloseOuter => {
+            if !s.outer { return Option.None }
+            Option.Some(DoorState { inner: s.inner, outer: false })
+        }
+    }
+}
+
+impl verify.Named<DoorAction> for DoorModel {
+    fn action_name(_m: DoorModel, a: DoorAction) -> str { action_label(a) }
+}
+
+impl verify.Model<DoorState, DoorAction> for DoorModel {
+    fn init(_m: DoorModel, mut out: Vec<DoorState>) {
+        out.push(DoorState { inner: false, outer: false })
+    }
+
+    fn actions(m: DoorModel, s: DoorState, mut out: Vec<DoorAction>) {
+        if step_door(m, s, .OpenInner) is .Some { out.push(.OpenInner) }
+        if step_door(m, s, .OpenOuter) is .Some { out.push(.OpenOuter) }
+        if step_door(m, s, .CloseInner) is .Some { out.push(.CloseInner) }
+        if step_door(m, s, .CloseOuter) is .Some { out.push(.CloseOuter) }
+    }
+
+    fn step(m: DoorModel, s: DoorState, a: DoorAction) -> Option<DoorState> {
+        step_door(m, s, a)
+    }
+
+    fn check(_m: DoorModel, s: DoorState, mut broken: Vec<verify.FailureId>) {
+        if s.inner && s.outer {
+            broken.push(verify.FailureId.invariant("airlock_breach", verify.FailureKind.Custom("M0_MUTUAL_EXCLUSION")))
+        }
+    }
+}
