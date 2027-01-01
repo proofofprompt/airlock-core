@@ -17,9 +17,12 @@ labels: bug
 - [ ] `@al9/engine`
 - [ ] `@al9/authoring`
 - [ ] `@al9/evidence`
+- [ ] `@al9/cli`
+- [ ] `@al9/sdk`
 - [ ] `@airlock-nine/snapshots`
+- [ ] `models/` (`M4`–`M7`) or `tools/conformance/`
 - [ ] `solana/` (experimental)
-- [ ] Docs / Scripts
+- [ ] Docs / Scripts / GitHub Action
 
 ## Reproduction Steps
 1.
