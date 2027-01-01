@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Security Vulnerability (Private Disclosure Only)"
+    url: https://github.com/proofofprompt/airlock-core/security/advisories/new
+    about: "Do NOT open a public issue for security bugs (non-false-pass bypasses, digest/replay integrity bypasses, or Solana program bugs). Use GitHub Private Vulnerability Reporting or email hello@airlocknine.com — see SECURITY.md."
+  - name: "Security Policy (SECURITY.md)"
+    url: https://github.com/proofofprompt/airlock-core/blob/main/SECURITY.md
+    about: "In-scope security classes, disclosure SLA, and non-audit boundaries."
+  - name: "Contributing Guide & DCO Rules (CONTRIBUTING.md)"
+    url: https://github.com/proofofprompt/airlock-core/blob/main/CONTRIBUTING.md
+    about: "Apache-2.0 / CC-BY-4.0 licensing, DCO sign-off, zero-dependency rules, and offline validation commands."

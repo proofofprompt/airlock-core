@@ -84,6 +84,22 @@ When contributing models, benchmarks, or documentation:
 - Changes affecting canonical serialization or Merkle hashing must preserve byte-for-byte parity with the existing RFC 8785 JCS and `al9.merkle.v1` golden vectors.
 - All changes must pass `npm run validate:artifacts`, `npm run test:all`, `npm run test:release`, and `npm run hygiene` (`scripts/check-hygiene.mjs`).
 
+### Updating `SHA256SUMS` Manifests
+
+Four workspace packages (`packages/engine`, `packages/evidence`, `packages/snapshots`, and `packages/authoring`) ship committed `SHA256SUMS` manifests verified by `npm run validate:artifacts` (`scripts/validate-artifacts.sh`). If your PR modifies any hashed file in one of those packages, regenerate its `SHA256SUMS` manifest deterministically before committing:
+
+```bash
+# Linux (GNU coreutils) — run from inside the affected package directory, preserving file order:
+awk '{print $2}' SHA256SUMS | xargs sha256sum > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
+sha256sum -c SHA256SUMS
+
+# macOS (shasum) — run from inside the affected package directory, preserving file order:
+awk '{print $2}' SHA256SUMS | xargs shasum -a 256 > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
+shasum -a 256 -c SHA256SUMS
+```
+
+For Mode B (`packages/authoring/dist/`), never commit gitignored binaries (`browser-compiler.wasm`, `stdlib-verify-v0.0.24.vfs`); update `packages/authoring/dist/authoring-manifest.json` only after a clean Path C build and review.
+
 ---
 
 ## Code of Conduct
