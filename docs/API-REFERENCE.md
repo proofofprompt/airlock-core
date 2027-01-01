@@ -40,21 +40,21 @@ Mode B browser-native Blood `v0.0.24` authoring and BIR Bytecode VM runtime.
 
 ### Limits & Pins (`src/limits.js`)
 - `ARTIFACT_PINS` → Pinned SHA-256 digests and sizes for `browser-compiler.wasm` and `stdlib-verify-v0.0.24.vfs`.
-- `MODE_B_LIMITS` → Operational defaults (`maxSourceBytes: 262144`, `maxStates: 2000`, `hardMaxStates: 5000`, `maxEdges: 10000`, `maxSteps: 5000000`, `maxBytes: 16777216`, `maxAllocs: 250000`, `wallTimeMs: 25000`).
+- `MODE_B_LIMITS` → Operational defaults (`maxSourceBytes: 262144`, `maxStates: 2000`, `hardMaxStates: 5000`, `maxEdges: 10000`, `maxSteps: 5000000`, `maxBytes: 16777216`, `maxAllocs: 250000`, `vfsDeadlineMs: 25000`, `standaloneDeadlineMs: 5000`).
 - `resolveModeBLimits(overrides)` → Clamps user-supplied limits to hard safety ceilings.
 
 ### Capability Gating (`src/capabilities.js`)
 - `MIN_DESKTOP_VIEWPORT_WIDTH` (`768`), `MIN_DEVICE_MEMORY_GIB` (`4`)
 - `probeBrowserFeatures()` → Probes WebAssembly Core, SIMD128, Bulk Memory, BigInt64, Web Workers, and WebCrypto.
 - `inspectDeviceProfile()` → Reads viewport, touch/mobile indicators, and `navigator.deviceMemory`.
-- `detectAuthoringCapabilities()` → Returns `{ supported, code, reasons, features, device }`, gating mobile and low-memory devices with `DESKTOP_REQUIRED`.
+- `detectAuthoringCapabilities()` → Returns `{ supported, tier2Eligible, desktopQualified, modeAAvailable, offlineCacheSupported, reasonCode, missingFeatures, headline, explanation, features, device }`, gating missing features, mobile or narrow viewports, and low-memory devices (`reasonCode`: `OK`, `MISSING_REQUIRED_FEATURES`, `MOBILE_VIEWPORT`, `MOBILE_DEVICE`, or `LOW_DEVICE_MEMORY`).
 
 ### Source Inspection & Compiler Runtime (`src/model-inspector.js`, `src/compiler-core.js`, `src/authoring-client.js`)
 - `inspectBloodSource(sourceText)` → Extracts `// @model-id`, `@title`, `@variant`, `@domain`, `@assumption`, `@exclusion`, `@invariant`, `@actions`, and `pub fn run() -> str`.
 - `computeChangedFields(prevState, nextState)` → Deterministic per-step state field diff.
 - `BloodAuthoringRuntime` → Low-level WASM + `AL9VFS1` compiler/BIR VM driver.
 - `normalizeVerdict(...)`, `normalizeCompilerDiagnostic(...)`, `normalizeStructuredWitness(...)`, `sha256Hex(input)`.
-- `AuthoringClient`, `INSTALL_STATES` (`NOT_INSTALLED`, `DOWNLOADING`, `VERIFYING`, `OFFLINE_READY`, `ERROR`) → Manages opt-in Tier-2 Cache Storage installation, dedicated worker execution, cancellation, and automatic worker recycling (`> 400 MiB` VFS / `> 64 MiB` standalone).
+- `AuthoringClient`, `INSTALL_STATES` (`NOT_INSTALLED`, `DOWNLOADING`, `VERIFYING`, `OFFLINE_READY`, `UNSUPPORTED_DEVICE`, `ERROR`) → Manages opt-in Tier-2 Cache Storage installation, dedicated worker execution, cancellation, and automatic worker recycling (`> 400 MiB` VFS / `> 64 MiB` standalone).
 
 ---
 
@@ -66,6 +66,12 @@ Shared deterministic evidence serialization, strict validation, and independent 
 - `parseStrictJson(text, { maxBytes, maxDepth })`, `StrictJsonError`, `DEFAULT_MAX_IMPORT_BYTES` (`1048576`), `DEFAULT_MAX_JSON_DEPTH` (`64`).
 - `canonicalizeJcs(value)`, `serializeJcsString(str)`, `compareUtf16CodeUnits(a, b)`, `sha256Bytes(bytes)`, `sha256Hex(input)`, `canonicalHash(value)`.
 
+### Schema Version Negotiation (`src/version.js`)
+- `EVIDENCE_SCHEMA_FAMILY`, `SUPPORTED_SCHEMA_MAJOR`, `SUPPORTED_SCHEMA_MINOR`, `SUPPORTED_SCHEMA_VERSION`.
+- `SCHEMA_NEGOTIATION_STATUS`, `SCHEMA_NEGOTIATION_CODES`.
+- `parseSchemaVersion(schema)` → Parses an `al9.evidence-bundle.v<major>[.<minor>]` schema string into `{ family, major, minor, explicitMinor, canonical, raw }`, or returns `null` for any other string.
+- `negotiateSchemaVersion(schema, options)` → Returns `{ ok, status, code, requiresAdapter, parsed, supportedSchema, supportedMajor, supportedMinor, message }` for a candidate bundle schema; `options.allowLegacyAdapters` defaults to `true`.
+
 ### Bundle Assembly & Validation (`src/bundle.js`, `src/validator.js`, `src/constants.js`, `src/adapters.js`, `src/summary.js`)
 - `createEvidenceBundle({ mode, model, engine, limits, report, witness, nonDeterministicObservation })` → Normalizes witness diffs, validates structure, computes all 5 RFC 8785 SHA-256 digests (`descriptorDigest`, `buildDigest`, `witnessDigest`, `reportDigest`, `bundleDigest`), and returns `{ bundle, digests, canonicalJson, deterministicJson, prettyJson }`.
 - `parseAndValidateBundle(jsonString, options)` → Strictly parses JSON, validates against `al9.evidence-bundle.v1` structural invariants, and recomputes/checks all 5 digests.
@@ -76,7 +82,7 @@ Shared deterministic evidence serialization, strict validation, and independent 
 
 ### Independent Replay (`src/replay.js`)
 - `TrustedBuildRegistry` → Maps trusted installed `buildDigest` and `wasmSha256` entries to WASM drivers and optional BFS / full-exploration runners.
-- `createWasmStepAdapter(instanceHandle, options)` → Adapts an `@al9/engine` WASM instance for `verifyModeABundle`.
+- `createWasmStepAdapter(config)` → Adapts an `@al9/engine` WASM instance for `verifyModeABundle`; `config` carries `model_step`, `model_check_state`, `encodeState`, `decodeState`, `encodeAction`, and optional `invariantId` / `resolveViolatedInvariant`.
 - `verifyModeABundle(jsonOrBundle, { trustedBuilds, confirmShortestPath, recheckPass, onChainRecord })` → Independently replays Mode A witnesses via `model_step`/`model_check_state`, optionally confirms shortest path via separate BFS, and separately evaluates on-chain digest commitments.
 - `verifyModeBBundle(jsonOrBundle, { compilerSha256, vfsSha256, recompileAndRun, onChainRecord })` → Verifies Mode B compiler/VFS pins and `sourceText` SHA-256, locally recompiles and re-executes, and rejects forged verdicts (`REPRODUCTION_VERDICT_MISMATCH`).
 - `evaluateOnChainCommitment(bundle, onChainRecord)` → Compares canonical digests against a finalized on-chain record (`establishesModelTruth: false`).
@@ -90,12 +96,12 @@ Deterministic synthetic snapshot verification, Merkle Format v1 (`al9.merkle.v1`
 ### Base58, SHA-256 & JCS (`src/base58.js`, `src/sha256.js`, `src/jcs.js`)
 - `decodeBase58(str)`, `encodeBase58(bytes)`, `decodeSolanaPubkey32(str)`, `isValidSolanaPubkey(str)`, `compareBytesLex(a, b)`
 - `sha256(input)`, `sha256Hex(input)`, `bytesEqual(a, b)`, `toBytes(input)`
-- `canonicalizeJcs(value)`, `parseStrictJson(text)`
+- `canonicalizeJson(value)`, `parseStrictJson(text)`
 
 ### Merkle Format v1 (`src/merkle.js`)
 - `MERKLE_VERSION` (`"al9.merkle.v1"`), `MAX_U64`, `parseU64(val, label)`
 - `computeLeafHash({ programId, epochId, mint, claimant, amount })` → 113-byte domain-separated (`0x00`) leaf digest.
-- `hashMerkleParent(leftBytes, rightBytes)` → 65-byte domain-separated (`0x01`) commutative sorted-pair parent digest.
+- `computeParentHash(left, right)` → 65-byte domain-separated (`0x01`) commutative sorted-pair parent digest.
 - `buildMerkleTree(leaves)` → Builds tree and proofs with odd-node promotion.
 - `verifyClaimProof({ programId, epochId, mint, claimant, amount, proof, root })` → Returns `boolean`.
 
