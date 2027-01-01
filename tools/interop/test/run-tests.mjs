@@ -83,7 +83,7 @@ function runPythonVerifier(args, stdinText = undefined) {
 }
 
 /**
- * Build real Mode A bundles for all 8 curated models (M0-M3 guarded & teaching).
+ * Build real Mode A bundles for all 16 curated models (M0-M7 guarded & teaching).
  */
 async function buildAllModeABundles() {
   const manifestPath = path.join(REPO_ROOT, 'packages/engine/dist/models-manifest.json');
@@ -433,7 +433,7 @@ await test('python-consumer: verifies all 16 M0-M7 Mode A bundles + 2 adapted @a
     const expectedByFile = new Map();
     const filePaths = [];
 
-    // 1. All 8 real M0-M3 Mode A bundles
+    // 1. All 16 real M0-M7 Mode A bundles
     for (const [key, built] of modeA.bundles.entries()) {
       const filePath = path.join(tmpDir, `${key}.bundle.json`);
       fs.writeFileSync(filePath, built.prettyJson, 'utf8');

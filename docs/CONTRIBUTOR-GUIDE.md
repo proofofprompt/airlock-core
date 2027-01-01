@@ -33,7 +33,7 @@ New issues are triaged using four dimensions: **type**, **affected package**, **
      - `P1` — Deterministic test failure, oracle parity mismatch, or broken Path B/C reproduction.
      - `P2` — Feature enhancement, ergonomic improvement, or documentation clarification.
 3. **Acceptance Criteria**
-   - Every accepted issue clearly states which validation path (`npm run demo`, `npm run validate:artifacts`, or Path C source rebuild) proves resolution.
+   - Every accepted issue clearly states which validation path (`npm run demo`, `npm run demo:m3`, `npm run validate:artifacts`, `npm run test:all`, `npm run test:release`, or optional Path C source rebuild) proves resolution.
 
 ---
 
@@ -89,12 +89,32 @@ Measured on a clean checkout of `v0.1.0` (`8ae902a5b23bf920dee258d37fb1675b8be5d
 | `npm run demo:m3` | Offline M3 2-of-3 multisig stale-quorum counterexample + guarded PASS + replay | `170.49 ms` | `0` |
 | `npm run validate:artifacts` | Full Path B validation (hygiene, 4 `SHA256SUMS`, evidence, engine + oracles, snapshots, both demos) | `1,129.73 ms` (`1.13 s`) | `0` |
 
+### Full Pre-PR Verification Commands (Current Branch)
+
+Before opening a pull request, run all three offline verification gates (matching `.github/workflows/ci.yml`):
+
+```bash
+npm run validate:artifacts   # Hygiene, 4 SHA256SUMS manifests (118 entries), core suites, demo & demo:m3
+npm run test:all             # All 10 offline suites (evidence, engine, snapshots, cli, model-template, models, sdk, action, interop, conformance)
+npm run test:release         # Offline release & v0.1.0 rollback rehearsal (publishAttempted=false, networkUsed=false)
+```
+
+For optional **Path C** source reproduction (pinned Blood `v0.0.24` + `wasi-sdk-35.0`, network required):
+
+```bash
+bash scripts/fetch-toolchains.sh --with-source
+npm run test:engine:rebuild
+sh packages/authoring/scripts/build.sh
+npm run test:authoring
+```
+
 ### Onboarding Notes & Known Friction Points
 
-1. **Mode B Tests Skip by Default in Path B:** `npm run validate:artifacts` intentionally skips `@al9/authoring` runtime tests unless you have built the gitignored `> 10 MiB` Mode B binaries (`packages/authoring/dist/browser-compiler.wasm` and `stdlib-verify-v0.0.24.vfs`) via Path C (`sh packages/authoring/scripts/build.sh`). This is expected and explicitly labeled `[SKIP]`.
-2. **macOS `shasum` vs GNU `sha256sum`:** `scripts/validate-artifacts.sh` automatically falls back to `shasum -a 256 -c SHA256SUMS` when GNU `sha256sum` is absent. If running manual checksum commands on macOS, use `shasum -a 256 -c SHA256SUMS`.
-3. **DCO Sign-Off Required:** Remember to pass `-s` (`git commit -s`) on every commit to append the required `Signed-off-by` trailer.
-4. **Hygiene Guardrails:** `npm run hygiene` rejects files exceeding `10 MiB`, secret/keypair patterns, hardcoded local `/Users/` or `/home/` paths, and any Solana/snapshot manifest missing `audited: false` or `mainnetAuthorized: false`.
+1. **Expected Teaching-Model Exit Code (`1` in `@al9/cli`):** Deliberately faulty `*-teaching` models yield verdict `FAIL` (exit code `1` in `airlock check`). Exit code `1` indicates a valid counterexample finding — **not** a tool crash (exit `4`) or integrity rejection (exit `3`). See [CLI-REFERENCE.md](CLI-REFERENCE.md#exit-code-contract).
+2. **Mode B Tests Skip by Default in Path B:** `npm run validate:artifacts` intentionally skips `@al9/authoring` runtime tests unless you have built the gitignored `> 10 MiB` Mode B binaries (`packages/authoring/dist/browser-compiler.wasm` and `stdlib-verify-v0.0.24.vfs`) via Path C (`sh packages/authoring/scripts/build.sh`). This is expected and explicitly labeled `[SKIP]`.
+3. **macOS `shasum` vs GNU `sha256sum`:** `scripts/validate-artifacts.sh` automatically falls back to `shasum -a 256 -c SHA256SUMS` when GNU `sha256sum` is absent. If running manual checksum commands on macOS, use `shasum -a 256 -c SHA256SUMS`.
+4. **DCO Sign-Off Required:** Remember to pass `-s` (`git commit -s`) on every commit to append the required `Signed-off-by` trailer.
+5. **Hygiene Guardrails:** `npm run hygiene` rejects files exceeding `10 MiB`, secret/keypair patterns, hardcoded local `/Users/` or `/home/` paths, and any Solana/snapshot manifest missing `audited: false` or `mainnetAuthorized: false`.
 
 ---
 
