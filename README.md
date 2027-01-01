@@ -162,7 +162,7 @@ See [docs/EVIDENCE-FORMAT.md](docs/EVIDENCE-FORMAT.md).
 | **Execution Model** | Ahead-of-time compiled freestanding `wasm32-unknown-unknown` (`--opt z`, `--max-memory=67108864`) | Blood `v0.0.24` K2 frontend + BIR lowerer + **BIR Bytecode VM** (`blood.eval`) over `AL9VFS1` (`std` 387 files + `pkg/verify 0.1.0` 17 files) |
 | **In-Browser AOT `.wasm` Emission** | N/A (precompiled offline) | **Not supported** (native driver requires POSIX `dladdr` + `clang`/`wasm-ld`) |
 | **Host Imports** | `0` host imports | `0` host imports, `0` C stubs |
-| **Payload Size (Gzip)** | `24.9–27.7 KiB` per model (`210.2 KiB` total for all 8) | `11.05 MB` combined (`browser-compiler.wasm` + `stdlib-verify-v0.0.24.vfs`, built locally) |
+| **Payload Size (Gzip)** | `24.8–28.0 KiB` per model (`416.6 KiB` total for all 16) | `11.05 MB` combined (`browser-compiler.wasm` + `stdlib-verify-v0.0.24.vfs`, built locally) |
 | **Target State Envelope** | Up to `100,000` states / `1,000,000` edges | `1,000–5,000` states (hard max `5,000`) |
 | **Memory Footprint** | `1.31–1.38 MiB` (`M0`–`M3`) to `~40 MiB` (`100k` wide); `64 MiB` cap | `328–333 MiB` baseline VFS; up to `581 MiB` at `5,000` states |
 | **Platform Policy** | Desktop + Mobile + Node.js 22+ (no `COOP`/`COEP` required) | Desktop-only (`>= 768px`, `>= 4 GiB` device memory) + Node.js 22+ |
@@ -211,7 +211,7 @@ The optional `solana/` directory contains two Anchor `0.32.1` reference programs
 - Both programs are **experimental and unaudited** (`audited: false`).
 - **Localnet and Solana Devnet only** (`mainnetAuthorized: false`); no mainnet deployment is authorized.
 - No real rewards, distributions, or wallet connections are required to use Airlock Core.
-- Optional Node.js Solana client lockfiles (`solana/clients/*/package-lock.json`) transitively reference `rpc-websockets@9.3.10` (`LGPL-3.0-only`, via `@solana/web3.js@1.98.2`) and carry upstream `@coral-xyz/anchor@0.32.1` / `@solana/web3.js` v1 transitive advisories that require a future `@solana/kit` framework migration; none of these packages are vendored into this repository, and all four core runtime packages remain strictly zero-dependency.
+- Optional Node.js Solana client lockfiles (`solana/clients/*/package-lock.json`) transitively reference `rpc-websockets@9.3.10` (`LGPL-3.0-only`, via `@solana/web3.js@1.98.2`) and carry upstream `@coral-xyz/anchor@0.32.1` / `@solana/web3.js` v1 transitive advisories that require a future `@solana/kit` framework migration; none of these packages are vendored into this repository, and all six core workspace packages remain strictly zero-dependency.
 
 See [solana/README.md](solana/README.md) and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 

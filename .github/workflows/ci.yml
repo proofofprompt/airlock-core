@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate Distributed Artifacts, Full Test Suites & Release Rehearsal (Path B, Node 22)
+    name: Validate Distributed Artifacts & CLI Demos (Path B, Node 22)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository (full history for v0.1.0 rollback rehearsal)

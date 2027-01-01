@@ -86,7 +86,7 @@ Network requirements: HTTPS access to `github.com` (and GitHub release CDN) to f
 # Run the full engine test suite including clean-store Blood rebuild verification
 npm run test:engine:rebuild
 
-# Or rebuild all 8 Mode A WASM modules directly and verify SHA256SUMS
+# Or rebuild all 16 Mode A WASM modules directly and verify SHA256SUMS
 (cd packages/engine && bash ./scripts/build.sh && sha256sum -c SHA256SUMS)
 ```
 
