@@ -76,7 +76,7 @@ echo "=== [2/4] Running blood check, lint, and native unit tests (frozen offline
 "$BLOOD_BIN" lint --frozen
 "$BLOOD_BIN" test --frozen
 
-echo "=== [3/4] Compiling 8 freestanding wasm32-unknown-unknown cdylib modules (--max-memory=67108864) ==="
+echo "=== [3/4] Compiling 16 freestanding wasm32-unknown-unknown cdylib modules (--max-memory=67108864) ==="
 MODELS=(
   "m0_guarded.root:m0-guarded.wasm"
   "m0_teaching.root:m0-teaching.wasm"
@@ -86,6 +86,14 @@ MODELS=(
   "m2_teaching.root:m2-teaching.wasm"
   "m3_guarded.root:m3-guarded.wasm"
   "m3_teaching.root:m3-teaching.wasm"
+  "m4_guarded.root:m4-guarded.wasm"
+  "m4_teaching.root:m4-teaching.wasm"
+  "m5_guarded.root:m5-guarded.wasm"
+  "m5_teaching.root:m5-teaching.wasm"
+  "m6_guarded.root:m6-guarded.wasm"
+  "m6_teaching.root:m6-teaching.wasm"
+  "m7_guarded.root:m7-guarded.wasm"
+  "m7_teaching.root:m7-teaching.wasm"
 )
 
 for pair in "${MODELS[@]}"; do

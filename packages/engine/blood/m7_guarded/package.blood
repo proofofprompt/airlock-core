@@ -1,0 +1,12 @@
+Package {
+    name: "m7_guarded"
+    src: "."
+    entry: "m7_guarded.root"
+    deps: [
+        Dep { name: "common", caps: [] }
+        Dep { name: "m7_core", caps: [] }
+    ]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["model_*"] }
+}

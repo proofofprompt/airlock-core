@@ -21,8 +21,10 @@ jobs:
     name: Validate Distributed Artifacts & CLI Demos (Path B, Node 22)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout repository (full history for v0.1.0 rollback rehearsal)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -34,29 +36,14 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run repository hygiene check
-        run: npm run hygiene
+      - name: Validate distributed artifacts (hygiene, 4 SHA256SUMS manifests, core suites, M0 & M3 demos)
+        run: npm run validate:artifacts
 
-      - name: Verify committed SHA-256 manifests (all 4 packages)
-        run: |
-          (cd packages/engine && sha256sum -c SHA256SUMS)
-          (cd packages/evidence && sha256sum -c SHA256SUMS)
-          (cd packages/snapshots && sha256sum -c SHA256SUMS)
-          (cd packages/authoring && sha256sum -c SHA256SUMS)
+      - name: Run full offline test suite (all 10 suites)
+        run: npm run test:all
 
-      - name: Run @al9/evidence tests
-        run: npm run test:evidence
-
-      - name: Run @al9/engine artifact & oracle parity tests (Path B)
-        run: npm run test:engine
-
-      - name: Run @airlock-nine/snapshots tests
-        run: npm run test:snapshots
-
-      - name: Run standalone CLI demos (M0 default + M3 multisig)
-        run: |
-          npm run demo
-          npm run demo:m3
+      - name: Run offline release & v0.1.0 rollback rehearsal (no publishing, no network)
+        run: npm run test:release
 
   source-rebuilds-optional:
     name: Source Reproduction — Mode A & Mode B (Path C, Linux x86_64)

@@ -22,6 +22,7 @@ import {
   canonicalValuesEqual,
 } from './constants.js';
 import { isLegacySchema, adaptLegacyBundle } from './adapters.js';
+import { negotiateSchemaVersion } from './version.js';
 
 const HEX64_RE = /^[0-9a-f]{64}$/;
 const MODEL_ID_RE = /^[A-Za-z0-9._-]+$/;
@@ -247,10 +248,12 @@ export function validateBundleStructure(bundle, options = {}) {
   }
 
   if (bundle.schema !== EVIDENCE_BUNDLE_SCHEMA) {
+    const negotiation = negotiateSchemaVersion(bundle.schema, { allowLegacyAdapters: false });
     errors.push({
       code: 'UNKNOWN_SCHEMA_VERSION',
+      negotiationCode: negotiation.code,
       path: '$.schema',
-      message: `Unsupported schema ${JSON.stringify(bundle.schema)}; expected '${EVIDENCE_BUNDLE_SCHEMA}'.`,
+      message: negotiation.message,
     });
     return errors;
   }
@@ -718,6 +721,7 @@ export async function parseAndValidateBundle(jsonText, options = {}) {
       legacyAdapted: false,
       originalSchema: null,
       originalDigests: null,
+      schemaNegotiation: null,
     };
   }
 
@@ -725,6 +729,31 @@ export async function parseAndValidateBundle(jsonText, options = {}) {
   let legacyAdapted = false;
   let originalSchema = null;
   let originalDigests = null;
+  const schemaNegotiation = isPlainObject(parsed)
+    ? negotiateSchemaVersion(parsed.schema, { allowLegacyAdapters })
+    : null;
+
+  if (schemaNegotiation && !schemaNegotiation.ok) {
+    const err = {
+      code: 'UNKNOWN_SCHEMA_VERSION',
+      negotiationCode: schemaNegotiation.code,
+      path: '$.schema',
+      message: schemaNegotiation.message,
+    };
+    return {
+      ok: false,
+      status: 'SCHEMA_REJECTED',
+      code: err.code,
+      message: `Schema validation failed (${err.code}): ${err.message}`,
+      errors: [err],
+      bundle: null,
+      recomputedDigests: null,
+      legacyAdapted: false,
+      originalSchema: typeof parsed.schema === 'string' ? parsed.schema : null,
+      originalDigests: null,
+      schemaNegotiation,
+    };
+  }
 
   if (allowLegacyAdapters && isPlainObject(parsed) && isLegacySchema(parsed.schema)) {
     const adapted = await adaptLegacyBundle(parsed);
@@ -741,6 +770,7 @@ export async function parseAndValidateBundle(jsonText, options = {}) {
         legacyAdapted: true,
         originalSchema: parsed.schema,
         originalDigests: null,
+        schemaNegotiation,
       };
     }
     candidate = adapted.bundle;
@@ -762,6 +792,7 @@ export async function parseAndValidateBundle(jsonText, options = {}) {
       legacyAdapted,
       originalSchema,
       originalDigests,
+      schemaNegotiation,
     };
   }
 
@@ -785,6 +816,7 @@ export async function parseAndValidateBundle(jsonText, options = {}) {
         legacyAdapted,
         originalSchema,
         originalDigests,
+        schemaNegotiation,
       };
     }
   }
@@ -824,6 +856,7 @@ export async function parseAndValidateBundle(jsonText, options = {}) {
       legacyAdapted,
       originalSchema,
       originalDigests,
+      schemaNegotiation,
     };
   }
 
@@ -840,5 +873,6 @@ export async function parseAndValidateBundle(jsonText, options = {}) {
     legacyAdapted,
     originalSchema,
     originalDigests,
+    schemaNegotiation,
   };
 }

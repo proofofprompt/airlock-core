@@ -1,0 +1,146 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M0-two-door-airlock",
+    "revision": "1.0.0",
+    "variant": "guarded",
+    "sourceSha256": "28c10949d8c9cd062303baa9e051b8c828355155e8079d73ecbbb7e859c43cc0",
+    "assumptions": [
+      "Interlock prevents opening either door while opposite door is open."
+    ],
+    "initialState": {
+      "inner": false,
+      "outer": false
+    },
+    "finiteDomains": {
+      "inner": [
+        false,
+        true
+      ],
+      "outer": [
+        false,
+        true
+      ]
+    },
+    "invariants": [
+      {
+        "id": "M0_MUTUAL_EXCLUSION",
+        "expression": "!(inner && outer)"
+      }
+    ],
+    "actions": [
+      "open_inner",
+      "open_outer",
+      "close_inner",
+      "close_outer"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m0-guarded",
+    "wasmSha256": "bdc1204489afe72a23f9f57aa4fedc275318cad0f50deb06ded5062d4e42528e",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "PASS",
+    "terminationReason": "EXHAUSTED",
+    "discoveredStates": 3,
+    "examinedEdges": 4,
+    "maxStateDepth": 1,
+    "rawVerifyDepth": 2,
+    "witnessDigest": "4b166f137e07ef0ba5a022a53492487c6a9ca17c26d06b81f2f9933a95003a76"
+  },
+  "witness": {
+    "violatedInvariantId": "M0_MUTUAL_EXCLUSION",
+    "stepCount": 2,
+    "initialState": {
+      "inner": false,
+      "outer": false
+    },
+    "actions": [
+      "open_inner",
+      "open_outer"
+    ],
+    "states": [
+      {
+        "inner": false,
+        "outer": false
+      },
+      {
+        "inner": true,
+        "outer": false
+      },
+      {
+        "inner": true,
+        "outer": true
+      }
+    ],
+    "steps": [
+      {
+        "index": 1,
+        "action": "open_inner",
+        "resultingState": {
+          "inner": true,
+          "outer": false
+        },
+        "fromState": {
+          "inner": false,
+          "outer": false
+        },
+        "changedFields": [
+          {
+            "field": "inner",
+            "from": false,
+            "to": true
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "action": "open_outer",
+        "resultingState": {
+          "inner": true,
+          "outer": true
+        },
+        "fromState": {
+          "inner": true,
+          "outer": false
+        },
+        "changedFields": [
+          {
+            "field": "outer",
+            "from": false,
+            "to": true
+          }
+        ]
+      }
+    ]
+  },
+  "digests": {
+    "descriptorDigest": "3cb2a4e779ee49d3286116932bda0521f73d41e396aeb0f7c8b75a8b66e10320",
+    "buildDigest": "010fee4541369169801e8c10f54644aaf12f1a401771d19915e459f3ee4bfadf",
+    "witnessDigest": "4b166f137e07ef0ba5a022a53492487c6a9ca17c26d06b81f2f9933a95003a76",
+    "reportDigest": "8348bbc286089a22f872889e5a8a0f54cedd99091ea20fbe9fc1c45ba2c7e597",
+    "bundleDigest": "0b0b3987c0a0082624b9450ece49c3d1417c43b6b47f81a9cec006f810157f15"
+  },
+  "nonDeterministicObservation": {
+    "exportedAtUtc": "2026-12-31T00:00:00.000Z",
+    "solveMs": 1,
+    "memoryAfterBytes": 1048576
+  }
+}

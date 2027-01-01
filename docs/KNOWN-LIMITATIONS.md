@@ -26,13 +26,14 @@ Airlock Core documents its engineering boundaries explicitly. Do not represent a
 
 - Airlock Core pins **Blood `v0.0.24`** (`41b020de0f8213cccfbd1d538d937ca0eb4b9c1a`) and **`pkg/verify 0.1.0`** (`blake3:aba798d9...`).
 - Blood is a pre-alpha (`0.0.x`) language and compiler. Future upstream versions may introduce breaking syntax, stdlib, or `pkg/verify` API changes requiring re-pinning and full regression testing.
+- **Mode B `macos-arm64` Path C `browser-compiler.wasm` Path Sensitivity:** Canonical bit-for-bit Mode B `.wasm` reproduction is pinned to `linux-x86_64` (`/tmp/airlock-core-toolchains/wasi-sdk-35.0-linux-x86_64`, SHA-256 `06f09d91...`). Because Blood `v0.0.24` (`clang_config_hash_files()`) folds the absolute path of `<WASI_DIR>/bin/clang.cfg` into ThinLTO shard keys and macOS assigns each user a unique `$TMPDIR` (`/var/folders/...`), local `macos-arm64` Path C rebuilds are self-deterministic per host (with identical non-`code` sections, `0` host imports, zero embedded host paths, and byte-exact `stdlib-verify-v0.0.24.vfs`) rather than cross-machine bit-identical to the historical `macos-arm64` reference digest (`07ccfe85...`). Mode A (`@al9/engine`, `M0`–`M7`) is unaffected and reproduces byte-identically.
 - Known `pkg/verify 0.1.0` nuances — revisit-edge `Graph.depth` inflation (`space.blood:699`), `Space.edges` retention, and absence of native `ExploreOptions.max_edges` — are mitigated via dual-depth reporting (`maxStateDepth` + `rawVerifyDepth`) and the bounded-edge BFS driver (`bounded_bfs.blood` / `bounded-edge-template.blood`).
 
 ---
 
 ## 4. Non-Audit Disclaimer (Abstract Model vs. Deployed Bytecode)
 
-- All curated models (`M0`–`M3`) and user-authored Mode B models are **bounded finite-state abstractions**.
+- All curated models (`M0`–`M7`) and user-authored Mode B models are **bounded finite-state abstractions**.
 - Passing finite-state verification proves only that the abstract transition system satisfies its declared invariants within its finite domain and assumptions.
 - Finite-model verification does **not** audit deployed Solana BPF/SBF bytecode, Rust/Anchor account deserialization, PDA seed collisions, CPI reentrancy, compute-unit exhaustion, transaction scheduling, or integer overflow widths.
 - On-chain `airlock_registry` commitments (`establishesModelTruth: false`) record canonical digests and signer identities only; they do not establish model truth or guarantee off-chain artifact availability.

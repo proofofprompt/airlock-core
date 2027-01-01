@@ -1,0 +1,389 @@
+{
+  "schema": "al9.evidence-corpus-manifest.v1",
+  "targetBundleSchema": "al9.evidence-bundle.v1",
+  "description": "Publishable positive and negative evidence fixture corpus indexing expected integrity, version negotiation, independent witness replay, shortest-path minimality, and exhaustive recheck outcomes.",
+  "summary": {
+    "positiveCount": 6,
+    "negativeCount": 16,
+    "totalCount": 22
+  },
+  "fixtures": [
+    {
+      "id": "pos-m0-teaching-fail",
+      "category": "positive",
+      "kind": "evidence-bundle",
+      "file": "positive/m0-teaching-fail.bundle.json",
+      "modelKey": "m0-teaching",
+      "description": "Valid Mode A FAIL evidence bundle for m0-teaching (2-step shortest witness violating M0_MUTUAL_EXCLUSION).",
+      "expected": {
+        "integrityStatus": "VALID",
+        "integrityCode": "DIGESTS_VERIFIED",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "REPLAY_VERIFIED",
+        "replayCode": "REPLAY_VERIFIED",
+        "shortestPathStatus": "SHORTEST_PATH_CONFIRMED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "pos-m3-teaching-fail",
+      "category": "positive",
+      "kind": "evidence-bundle",
+      "file": "positive/m3-teaching-fail.bundle.json",
+      "modelKey": "m3-teaching",
+      "description": "Valid Mode A FAIL evidence bundle for m3-teaching (4-step shortest stale-quorum witness violating M3_QUALIFYING_QUORUM).",
+      "expected": {
+        "integrityStatus": "VALID",
+        "integrityCode": "DIGESTS_VERIFIED",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "REPLAY_VERIFIED",
+        "replayCode": "REPLAY_VERIFIED",
+        "shortestPathStatus": "SHORTEST_PATH_CONFIRMED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "pos-m0-guarded-pass",
+      "category": "positive",
+      "kind": "evidence-bundle",
+      "file": "positive/m0-guarded-pass.bundle.json",
+      "modelKey": "m0-guarded",
+      "description": "Valid Mode A PASS evidence bundle for m0-guarded (exhausted 3 states, 4 edges, witness: null).",
+      "expected": {
+        "integrityStatus": "VALID",
+        "integrityCode": "DIGESTS_VERIFIED",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "PASS_RECHECKED",
+        "replayCode": "PASS_RECHECKED",
+        "replayStatusWithoutRecheck": "PASS_UNRECHECKED",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "PASS_RECHECKED"
+      }
+    },
+    {
+      "id": "pos-m3-guarded-pass",
+      "category": "positive",
+      "kind": "evidence-bundle",
+      "file": "positive/m3-guarded-pass.bundle.json",
+      "modelKey": "m3-guarded",
+      "description": "Valid Mode A PASS evidence bundle for m3-guarded (exhausted 80 states, 120 edges, witness: null).",
+      "expected": {
+        "integrityStatus": "VALID",
+        "integrityCode": "DIGESTS_VERIFIED",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "PASS_RECHECKED",
+        "replayCode": "PASS_RECHECKED",
+        "replayStatusWithoutRecheck": "PASS_UNRECHECKED",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "PASS_RECHECKED"
+      }
+    },
+    {
+      "id": "pos-m0-guarded-inconclusive",
+      "category": "positive",
+      "kind": "evidence-bundle",
+      "file": "positive/m0-guarded-inconclusive.bundle.json",
+      "modelKey": "m0-guarded",
+      "description": "Valid Mode A INCONCLUSIVE evidence bundle from bounded m0-guarded run (maxStates=2, STATE_LIMIT); must never be reported as PASS.",
+      "expected": {
+        "integrityStatus": "VALID",
+        "integrityCode": "DIGESTS_VERIFIED",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "INCOMPLETE_UNVERIFIED",
+        "replayCode": "INCOMPLETE_UNVERIFIED",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "INCOMPLETE_UNVERIFIED"
+      }
+    },
+    {
+      "id": "pos-jcs-canonical-vectors",
+      "category": "positive",
+      "kind": "jcs-vectors",
+      "file": "positive/jcs-canonical-vectors.json",
+      "modelKey": null,
+      "description": "Canonical RFC 8785 JCS UTF-8 byte-vector fixtures covering IEEE-754 numbers, -0 normalization, UTF-16 key sorting, and string escaping.",
+      "expected": {
+        "integrityStatus": "VALID",
+        "integrityCode": "JCS_VECTORS_MATCH",
+        "negotiationCode": null,
+        "replayStatus": "NOT_APPLICABLE",
+        "replayCode": "NOT_APPLICABLE",
+        "shortestPathStatus": "NOT_APPLICABLE",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-tampered-bundle-digest",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/tampered-bundle-digest.bundle.json",
+      "modelKey": "m0-teaching",
+      "description": "Valid m0-teaching bundle with mutated digests.bundleDigest; rejected at integrity layer.",
+      "expected": {
+        "integrityStatus": "DIGEST_REJECTED",
+        "integrityCode": "DIGEST_MISMATCH",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "DIGEST_REJECTED",
+        "replayCode": "DIGEST_MISMATCH",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-tampered-witness-digest",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/tampered-witness-digest.bundle.json",
+      "modelKey": "m0-teaching",
+      "description": "Valid m0-teaching bundle with mutated digests.witnessDigest; rejected at integrity layer.",
+      "expected": {
+        "integrityStatus": "DIGEST_REJECTED",
+        "integrityCode": "DIGEST_MISMATCH",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "DIGEST_REJECTED",
+        "replayCode": "DIGEST_MISMATCH",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-tampered-report-digest",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/tampered-report-digest.bundle.json",
+      "modelKey": "m0-teaching",
+      "description": "Valid m0-teaching bundle with mutated digests.reportDigest; rejected at integrity layer.",
+      "expected": {
+        "integrityStatus": "DIGEST_REJECTED",
+        "integrityCode": "DIGEST_MISMATCH",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "DIGEST_REJECTED",
+        "replayCode": "DIGEST_MISMATCH",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-strict-json-duplicate-key",
+      "category": "negative",
+      "kind": "raw-json",
+      "file": "negative/strict-json-duplicate-key.raw.json",
+      "modelKey": null,
+      "description": "Raw JSON containing duplicate \"mode\" object key; rejected by strict RFC 8259 parser.",
+      "expected": {
+        "integrityStatus": "PARSE_REJECTED",
+        "integrityCode": "DUPLICATE_KEY",
+        "negotiationCode": null,
+        "replayStatus": "PARSE_REJECTED",
+        "replayCode": "DUPLICATE_KEY",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-strict-json-proto-duplicate",
+      "category": "negative",
+      "kind": "raw-json",
+      "file": "negative/strict-json-proto-duplicate.raw.json",
+      "modelKey": null,
+      "description": "Raw JSON containing duplicate \"__proto__\" keys; rejected by strict RFC 8259 parser without prototype pollution.",
+      "expected": {
+        "integrityStatus": "PARSE_REJECTED",
+        "integrityCode": "DUPLICATE_KEY",
+        "negotiationCode": null,
+        "replayStatus": "PARSE_REJECTED",
+        "replayCode": "DUPLICATE_KEY",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-strict-json-trailing-bytes",
+      "category": "negative",
+      "kind": "raw-json",
+      "file": "negative/strict-json-trailing-bytes.raw.json",
+      "modelKey": null,
+      "description": "Valid JSON bundle followed by trailing tokens; rejected by strict RFC 8259 parser.",
+      "expected": {
+        "integrityStatus": "PARSE_REJECTED",
+        "integrityCode": "TRAILING_DATA",
+        "negotiationCode": null,
+        "replayStatus": "PARSE_REJECTED",
+        "replayCode": "TRAILING_DATA",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-strict-json-lone-surrogate",
+      "category": "negative",
+      "kind": "raw-json",
+      "file": "negative/strict-json-lone-surrogate.raw.json",
+      "modelKey": null,
+      "description": "Raw JSON containing a lone UTF-16 high surrogate (\\ud800); rejected by strict RFC 8259 parser.",
+      "expected": {
+        "integrityStatus": "PARSE_REJECTED",
+        "integrityCode": "LONE_SURROGATE",
+        "negotiationCode": null,
+        "replayStatus": "PARSE_REJECTED",
+        "replayCode": "LONE_SURROGATE",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-unsupported-schema-v2",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/unsupported-schema-v2.bundle.json",
+      "modelKey": "m0-guarded",
+      "description": "Bundle declaring future major schema al9.evidence-bundle.v2; rejected fail-closed with UNSUPPORTED_MAJOR_VERSION.",
+      "expected": {
+        "integrityStatus": "SCHEMA_REJECTED",
+        "integrityCode": "UNKNOWN_SCHEMA_VERSION",
+        "negotiationCode": "UNSUPPORTED_MAJOR_VERSION",
+        "replayStatus": "SCHEMA_REJECTED",
+        "replayCode": "UNKNOWN_SCHEMA_VERSION",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-unsupported-schema-v0",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/unsupported-schema-v0.bundle.json",
+      "modelKey": "m0-guarded",
+      "description": "Bundle declaring pre-v1 major schema al9.evidence-bundle.v0; rejected fail-closed with UNSUPPORTED_MAJOR_VERSION.",
+      "expected": {
+        "integrityStatus": "SCHEMA_REJECTED",
+        "integrityCode": "UNKNOWN_SCHEMA_VERSION",
+        "negotiationCode": "UNSUPPORTED_MAJOR_VERSION",
+        "replayStatus": "SCHEMA_REJECTED",
+        "replayCode": "UNKNOWN_SCHEMA_VERSION",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-unsupported-schema-v1-1",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/unsupported-schema-v1-1.bundle.json",
+      "modelKey": "m0-guarded",
+      "description": "Bundle declaring unknown minor schema al9.evidence-bundle.v1.1; rejected fail-closed by v1.0 verifier with UNSUPPORTED_MINOR_VERSION.",
+      "expected": {
+        "integrityStatus": "SCHEMA_REJECTED",
+        "integrityCode": "UNKNOWN_SCHEMA_VERSION",
+        "negotiationCode": "UNSUPPORTED_MINOR_VERSION",
+        "replayStatus": "SCHEMA_REJECTED",
+        "replayCode": "UNKNOWN_SCHEMA_VERSION",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-fabricated-pass-witness",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/fabricated-pass-witness.bundle.json",
+      "modelKey": "m0-guarded",
+      "description": "PASS verdict with attached witness and recomputed digests; rejected by schema validator (FABRICATED_PASS_WITNESS).",
+      "expected": {
+        "integrityStatus": "SCHEMA_REJECTED",
+        "integrityCode": "FABRICATED_PASS_WITNESS",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "SCHEMA_REJECTED",
+        "replayCode": "FABRICATED_PASS_WITNESS",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-missing-fail-witness",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/missing-fail-witness.bundle.json",
+      "modelKey": "m0-teaching",
+      "description": "FAIL verdict with witness: null and recomputed digests; rejected by schema validator (MISSING_FAIL_WITNESS).",
+      "expected": {
+        "integrityStatus": "SCHEMA_REJECTED",
+        "integrityCode": "MISSING_FAIL_WITNESS",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "SCHEMA_REJECTED",
+        "replayCode": "MISSING_FAIL_WITNESS",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-forged-pass-on-m0-teaching",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/forged-pass-on-m0-teaching.bundle.json",
+      "modelKey": "m0-teaching",
+      "description": "Forged PASS verdict claimed on buggy m0-teaching with 100% valid recomputed digests; passes integrity (VALID) and unchecked PASS (PASS_UNRECHECKED), caught by exhaustive recheck (PASS_RECHECK_MISMATCH).",
+      "expected": {
+        "integrityStatus": "VALID",
+        "integrityCode": "DIGESTS_VERIFIED",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "REPLAY_REJECTED",
+        "replayCode": "PASS_RECHECK_MISMATCH",
+        "replayStatusWithoutRecheck": "PASS_UNRECHECKED",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "PASS_RECHECK_MISMATCH"
+      }
+    },
+    {
+      "id": "neg-tampered-witness-step-recomputed",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/tampered-witness-step-recomputed.bundle.json",
+      "modelKey": "m0-teaching",
+      "description": "Tampered witness step on m0-teaching with 100% valid recomputed digests; passes integrity (VALID), caught by trusted WASM witness replay (ALTERED_STATE).",
+      "expected": {
+        "integrityStatus": "VALID",
+        "integrityCode": "DIGESTS_VERIFIED",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "REPLAY_REJECTED",
+        "replayCode": "ALTERED_STATE",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-non-minimal-witness-m0-teaching",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/non-minimal-witness-m0-teaching.bundle.json",
+      "modelKey": "m0-teaching",
+      "description": "Valid 4-step violating trace on m0-teaching with valid digests; passes integrity (VALID) and witness replay (REPLAY_VERIFIED), flagged as NON_MINIMAL_WITNESS by separate BFS shortest-path check.",
+      "expected": {
+        "integrityStatus": "VALID",
+        "integrityCode": "DIGESTS_VERIFIED",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "REPLAY_VERIFIED",
+        "replayCode": "REPLAY_VERIFIED",
+        "shortestPathStatus": "NON_MINIMAL_WITNESS",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "neg-unknown-build-m0-teaching",
+      "category": "negative",
+      "kind": "evidence-bundle",
+      "file": "negative/unknown-build-m0-teaching.bundle.json",
+      "modelKey": "m0-teaching",
+      "description": "Valid m0-teaching bundle with unknown buildId/wasmSha256 and recomputed digests; passes integrity (VALID), rejected at replay compatibility check (UNKNOWN_BUILD / \"Matching build unavailable.\").",
+      "expected": {
+        "integrityStatus": "VALID",
+        "integrityCode": "DIGESTS_VERIFIED",
+        "negotiationCode": "NATIVE_V1",
+        "replayStatus": "UNKNOWN_BUILD",
+        "replayCode": "UNKNOWN_BUILD",
+        "shortestPathStatus": "NOT_CHECKED",
+        "exhaustiveRecheckStatus": "NOT_APPLICABLE"
+      }
+    }
+  ]
+}

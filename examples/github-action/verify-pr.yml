@@ -1,0 +1,59 @@
+# Example Pull Request workflow for Airlock Core GitHub Action.
+#
+# Security posture:
+#   - Minimal token permissions: `contents: read` only (no write permissions).
+#   - All third-party actions are pinned by full 40-character commit SHA.
+#     NOTE: Verify and update pinned commit SHAs against upstream release tags
+#     before adopting in production repositories.
+#   - Uploads downloadable canonical `al9.evidence-bundle.v1` JSON bundles and
+#     `summary.json` even when verification fails or is inconclusive (`if: always()`).
+
+name: Airlock Model Verification
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  airlock-verify:
+    name: Verify Guarded Models & Upload Evidence
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        # Illustrative SHA-pinned reference for actions/checkout v4; verify before production use
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Node.js 22
+        # Illustrative SHA-pinned reference for actions/setup-node v4; verify before production use
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Run Airlock Core verification and independent replay
+        id: airlock
+        # Pin to the exact verified 40-char commit SHA of proofofprompt/airlock-core
+        uses: proofofprompt/airlock-core@a06c44fed516dd8b32408a1b61a1d8a744f3854b
+        with:
+          models: "m0-guarded,m3-guarded"
+          max-states: "50000"
+          max-edges: "200000"
+          max-depth: "64"
+          timeout-ms: "60000"
+          evidence-dir: "airlock-evidence"
+          check-shortest-path: "true"
+          fail-on-violation: "true"
+          fail-on-inconclusive: "true"
+
+      - name: Upload downloadable Airlock evidence bundles
+        if: always()
+        # Illustrative SHA-pinned reference for actions/upload-artifact v4; verify before production use
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: airlock-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.airlock.outputs.evidence-dir }}
+          retention-days: 30
+          if-no-files-found: error

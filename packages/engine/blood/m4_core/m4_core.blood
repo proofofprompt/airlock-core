@@ -1,0 +1,517 @@
+/// Airlock Nine Mode A: M4 (Token Vesting) finite-state model (`al9-engine-v1`).
+/// Uses official Blood `pkg/verify 0.1.0` and native bounded-edge BFS over `verify.Model<S, A>`.
+namespace m4_core;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct VestingState {
+    pub slot: u8,                 // 0..3
+    pub claimed: u8,              // 0..3
+    pub revoked: bool,
+    pub vested_at_revocation: u8, // 255=null, 0..3
+    pub claimed_before_cliff: bool,
+}
+
+@derive(Eq, Copy, Show)
+pub enum VestingAction {
+    Revoke,
+    Tick,
+    ClaimOne,
+}
+
+@derive(Copy)
+pub struct VestingModel {
+    pub guarded: bool,
+}
+
+pub fn vested_at(slot: u8) -> u8 {
+    if slot < 1u8 { 0u8 } else { slot }
+}
+
+pub fn initial_state() -> VestingState {
+    VestingState {
+        slot: 0u8,
+        claimed: 0u8,
+        revoked: false,
+        vested_at_revocation: 255u8,
+        claimed_before_cliff: false,
+    }
+}
+
+/// Bijective mixed-radix encoding over 4 * 4 * 2 * 5 * 2 = 320 states (initial = 0).
+pub fn state_to_id(s: VestingState) -> u32 {
+    let slot_i: u32 = s.slot.to_u32()
+    let claimed_i: u32 = s.claimed.to_u32()
+    let rev_i: u32 = if s.revoked { 1u32 } else { 0u32 }
+    let var_i: u32 = if s.vested_at_revocation == 255u8 { 0u32 } else { s.vested_at_revocation.to_u32() + 1u32 }
+    let cbc_i: u32 = if s.claimed_before_cliff { 1u32 } else { 0u32 }
+    ((((slot_i * 4u32 + claimed_i) * 2u32 + rev_i) * 5u32 + var_i) * 2u32) + cbc_i
+}
+
+pub fn state_from_id(id: u32) -> Option<VestingState> {
+    if id >= 320u32 {
+        return Option.None
+    }
+    let x: u32 = id
+    let cbc_i: u32 = x % 2u32
+    x = x / 2u32
+    let var_i: u32 = x % 5u32
+    x = x / 5u32
+    let rev_i: u32 = x % 2u32
+    x = x / 2u32
+    let claimed_i: u32 = x % 4u32
+    x = x / 4u32
+    let slot_i: u32 = x
+    Option.Some(VestingState {
+        slot: slot_i.to_u8(),
+        claimed: claimed_i.to_u8(),
+        revoked: rev_i != 0u32,
+        vested_at_revocation: if var_i == 0u32 { 255u8 } else { (var_i - 1u32).to_u8() },
+        claimed_before_cliff: cbc_i != 0u32,
+    })
+}
+
+pub fn action_id_of(a: VestingAction) -> u32 {
+    match a {
+        .Revoke => 0u32,
+        .Tick => 1u32,
+        .ClaimOne => 2u32,
+    }
+}
+
+pub fn action_name_str(a: VestingAction) -> str {
+    match a {
+        .Revoke => "revoke",
+        .Tick => "tick",
+        .ClaimOne => "claim_one",
+    }
+}
+
+pub fn action_from_id(id: u32) -> Option<VestingAction> {
+    if id == 0u32 { Option.Some(.Revoke) }
+    else if id == 1u32 { Option.Some(.Tick) }
+    else if id == 2u32 { Option.Some(.ClaimOne) }
+    else { Option.None }
+}
+
+pub fn step_vesting(guarded: bool, s: VestingState, a: VestingAction) -> Option<VestingState> {
+    match a {
+        .Revoke => {
+            if s.revoked { return Option.None }
+            Option.Some(VestingState {
+                slot: s.slot,
+                claimed: s.claimed,
+                revoked: true,
+                vested_at_revocation: vested_at(s.slot),
+                claimed_before_cliff: s.claimed_before_cliff,
+            })
+        }
+        .Tick => {
+            if s.slot >= 3u8 { return Option.None }
+            Option.Some(VestingState {
+                slot: s.slot + 1u8,
+                claimed: s.claimed,
+                revoked: s.revoked,
+                vested_at_revocation: s.vested_at_revocation,
+                claimed_before_cliff: s.claimed_before_cliff,
+            })
+        }
+        .ClaimOne => {
+            if s.slot < 1u8 { return Option.None }
+            let cap: u8 = if guarded && s.revoked {
+                if s.vested_at_revocation == 255u8 { 0u8 } else { s.vested_at_revocation }
+            } else {
+                vested_at(s.slot)
+            }
+            if s.claimed >= cap { return Option.None }
+            Option.Some(VestingState {
+                slot: s.slot,
+                claimed: s.claimed + 1u8,
+                revoked: s.revoked,
+                vested_at_revocation: s.vested_at_revocation,
+                claimed_before_cliff: s.claimed_before_cliff || s.slot < 1u8,
+            })
+        }
+    }
+}
+
+pub fn check_invariants_ok(s: VestingState) -> bool {
+    let cap: u8 = if s.revoked {
+        if s.vested_at_revocation == 255u8 { 0u8 } else { s.vested_at_revocation }
+    } else {
+        vested_at(s.slot)
+    }
+    !s.claimed_before_cliff && s.claimed <= cap
+}
+
+impl verify.Named<VestingAction> for VestingModel {
+    fn action_name(_m: VestingModel, a: VestingAction) -> str {
+        action_name_str(a)
+    }
+}
+
+impl verify.Model<VestingState, VestingAction> for VestingModel {
+    fn init(_m: VestingModel, mut out: Vec<VestingState>) {
+        out.push(initial_state())
+    }
+
+    fn actions(m: VestingModel, s: VestingState, mut out: Vec<VestingAction>) {
+        if !s.revoked {
+            out.push(.Revoke)
+        }
+        if s.slot < 3u8 {
+            out.push(.Tick)
+        }
+        if s.slot >= 1u8 {
+            let cap: u8 = if m.guarded && s.revoked {
+                if s.vested_at_revocation == 255u8 { 0u8 } else { s.vested_at_revocation }
+            } else {
+                vested_at(s.slot)
+            }
+            if s.claimed < cap {
+                out.push(.ClaimOne)
+            }
+        }
+    }
+
+    fn step(m: VestingModel, s: VestingState, a: VestingAction) -> Option<VestingState> {
+        step_vesting(m.guarded, s, a)
+    }
+
+    fn check(_m: VestingModel, s: VestingState, mut broken: Vec<verify.FailureId>) {
+        if !check_invariants_ok(s) {
+            broken.push(verify.FailureId.invariant("vesting_cap_breach", verify.FailureKind.Custom("M4_VESTING_CAP")))
+        }
+    }
+}
+
+priv fn push_state_obj(mut out: std.bytes.Bytes, s: VestingState) {
+    out.push_str("{\"slot\":")
+    out.push_u64(s.slot.to_u64())
+    out.push_str(",\"claimed\":")
+    out.push_u64(s.claimed.to_u64())
+    out.push_str(",\"revoked\":")
+    common.push_bool(mut out, s.revoked)
+    out.push_str(",\"vestedAtRevocation\":")
+    common.push_opt_u8(mut out, s.vested_at_revocation)
+    out.push_str(",\"claimedBeforeCliff\":")
+    common.push_bool(mut out, s.claimed_before_cliff)
+    out.push_str("}")
+}
+
+priv fn push_witness_json(mut out: std.bytes.Bytes, guarded: bool, inv_id: str, fid: str, detail: str, steps: Vec<VestingAction>) {
+    out.push_str(",\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"witnessStepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"witnessActions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"witness\":{\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"failureId\":")
+    common.push_json_escaped(mut out, fid)
+    out.push_str(",\"detail\":")
+    common.push_json_escaped(mut out, detail)
+    out.push_str(",\"stepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"initialStateId\":0,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"actions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"steps\":[")
+    let cur = initial_state()
+    out.push_str("{\"step\":0,\"action\":null,\"actionId\":null,\"stateId\":")
+    out.push_u64(state_to_id(cur).to_u64())
+    out.push_str(",\"state\":")
+    push_state_obj(mut out, cur)
+    out.push_str(",\"invariantHolds\":")
+    common.push_bool(mut out, check_invariants_ok(cur))
+    out.push_str("}")
+    for i: u64 in 0..steps.len() {
+        let act: VestingAction = steps[i]
+        let nxt: VestingState = match step_vesting(guarded, cur, act) {
+            .Some(s2) => s2,
+            .None => cur,
+        }
+        cur = nxt
+        out.push_str(",{\"step\":")
+        out.push_u64(i + 1u64)
+        out.push_str(",\"action\":")
+        common.push_json_escaped(mut out, action_name_str(act))
+        out.push_str(",\"actionId\":")
+        out.push_u64(action_id_of(act).to_u64())
+        out.push_str(",\"stateId\":")
+        out.push_u64(state_to_id(cur).to_u64())
+        out.push_str(",\"state\":")
+        push_state_obj(mut out, cur)
+        out.push_str(",\"invariantHolds\":")
+        common.push_bool(mut out, check_invariants_ok(cur))
+        out.push_str("}")
+    }
+    out.push_str("]}")
+}
+
+pub fn run_metadata_json(guarded: bool) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(3072u64)
+    let mkey: str = if guarded { "m4-guarded" } else { "m4-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    out.push_str("{\"abiVersion\":\"al9-engine-v1\",\"compilerVersion\":\"0.0.24\",\"compilerCommit\":\"41b020de0f8213cccfbd1d538d937ca0eb4b9c1a\",\"verifyLibrary\":\"pkg/verify 0.1.0\",\"engine\":\"blood-pkg-verify\",\"modelKey\":")
+    common.push_json_escaped(mut out, mkey)
+    out.push_str(",\"modelId\":\"M4-token-vesting\",\"shortId\":\"M4\",\"title\":\"M4 · Token Vesting\",\"variant\":")
+    common.push_json_escaped(mut out, variant)
+    out.push_str(",\"description\":")
+    if guarded {
+        common.push_json_escaped(mut out, "Token vesting schedule model (guarded). Enforces the cliff at slot 1 and freezes cumulative claimable entitlement at vestedAtRevocation upon revocation.")
+    } else {
+        common.push_json_escaped(mut out, "Token vesting schedule teaching model (unguarded). Ignores revocation when checking claim eligibility, allowing post-revocation claims via revoke -> tick -> claim_one.")
+    }
+    out.push_str(",\"initialStateId\":0,\"stateIdDomainSize\":320,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"finiteDomains\":[{\"field\":\"slot\",\"type\":\"int\",\"domain\":[0,1,2,3],\"initial\":0,\"role\":\"Discrete monotonic slot clock with cliff at slot 1\"},{\"field\":\"claimed\",\"type\":\"int\",\"domain\":[0,1,2,3],\"initial\":0,\"role\":\"Cumulative claimed token units\"},{\"field\":\"revoked\",\"type\":\"bool\",\"domain\":[false,true],\"initial\":false,\"role\":\"Whether the vesting schedule has been revoked\"},{\"field\":\"vestedAtRevocation\",\"type\":\"int|null\",\"domain\":[null,0,1,2,3],\"initial\":null,\"role\":\"Frozen vested entitlement recorded at revocation slot\"},{\"field\":\"claimedBeforeCliff\",\"type\":\"bool\",\"domain\":[false,true],\"initial\":false,\"role\":\"Sticky latch indicating any claim before cliff slot 1\"}]")
+    out.push_str(",\"actionOrder\":[\"revoke\",\"tick\",\"claim_one\"]")
+    if guarded {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"revoke\",\"guard\":\"!revoked\",\"effect\":\"revoked = true, vestedAtRevocation = vestedAt(slot)\"},{\"id\":1,\"action\":\"tick\",\"guard\":\"slot < 3\",\"effect\":\"slot += 1\"},{\"id\":2,\"action\":\"claim_one\",\"guard\":\"slot >= 1 && claimed < (revoked ? vestedAtRevocation : vestedAt(slot))\",\"effect\":\"claimed += 1\"}]")
+    } else {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"revoke\",\"guard\":\"!revoked\",\"effect\":\"revoked = true, vestedAtRevocation = vestedAt(slot)\"},{\"id\":1,\"action\":\"tick\",\"guard\":\"slot < 3\",\"effect\":\"slot += 1\"},{\"id\":2,\"action\":\"claim_one\",\"guard\":\"slot >= 1 && claimed < vestedAt(slot) (revocation cap omitted)\",\"effect\":\"claimed += 1\"}]")
+    }
+    out.push_str(",\"assumptions\":[\"Discrete monotonic slot horizon 0..3 with cliff at slot 1 and linear vesting schedule (slot 0 -> 0, slot 1 -> 1, slot 2 -> 2, slot 3 -> 3 tokens).\",\"Single beneficiary and single revocable vesting schedule with unit-sized claims.\",\"At most one revocation event; in the guarded model revocation freezes the claimable ceiling at vestedAt(slot).\"]")
+    out.push_str(",\"invariants\":[{\"id\":\"M4_VESTING_CAP\",\"formula\":\"!claimedBeforeCliff && claimed <= (revoked ? vestedAtRevocation : vestedAt(slot))\",\"description\":\"Beneficiary cannot claim tokens before cliff slot (slot 1) and cumulative claimed tokens must never exceed vested entitlement after revocation.\"}]")
+    if guarded {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"PASS\",\"discoveredStates\":30,\"examinedEdges\":42,\"maxStateDepth\":7,\"summary\":\"Exhaustive PASS over 30 reachable states and 42 directed edges at max depth 7.\"}")
+    } else {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"FAIL\",\"violatedInvariantId\":\"M4_VESTING_CAP\",\"witnessStepCount\":3,\"witnessActions\":[\"revoke\",\"tick\",\"claim_one\"],\"summary\":\"FAIL at depth 3 via revoke -> tick -> claim_one violating M4_VESTING_CAP.\"}")
+    }
+    out.push_str(",\"knownLimitations\":[\"Excludes SPL token accounts, PDA derivation, clock sysvar drift, CPI side effects, and arbitrary u64 arithmetic widths.\",\"Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode.\"]")
+    out.push_str(",\"disclaimer\":")
+    common.push_json_escaped(mut out, common.synthetic_disclaimer())
+    out.push_str("}")
+    out
+}
+
+pub fn run_verify_json(guarded: bool, max_states_u32: u32, max_edges_u32: u32, max_depth_u32: u32) -> std.bytes.Bytes {
+    let model = VestingModel { guarded }
+    let mkey: str = if guarded { "m4-guarded" } else { "m4-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    let out = std.bytes.Bytes.with_capacity(2048u64)
+
+    if max_edges_u32 != 0xFFFF_FFFFu32 {
+        let res = common.explore_bounded<VestingModel, VestingState, VestingAction>(
+            mkey,
+            model,
+            max_states_u32.to_u64(),
+            max_edges_u32.to_u64(),
+            max_depth_u32.to_u64(),
+        )
+        let full_vest_claimed: bool = false
+        let revoked_after_claim: bool = false
+        for i: u64 in 0..res.states.len() {
+            let st: VestingState = res.states[i]
+            if st.slot == 3u8 && st.claimed == 3u8 && !st.revoked { full_vest_claimed = true }
+            if st.revoked && st.claimed > 0u8 && st.claimed <= st.vested_at_revocation { revoked_after_claim = true }
+        }
+        common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify-bounded", model_key: mkey, model_id: "M4-token-vesting", short_id: "M4", variant })
+        out.push_str(",\"verdict\":")
+        common.push_json_escaped(mut out, res.verdict)
+        out.push_str(",\"verifyProofKind\":")
+        common.push_json_escaped(mut out, res.proof_kind)
+        out.push_str(",\"terminationReason\":")
+        common.push_json_escaped(mut out, res.termination_reason)
+        out.push_str(",\"discoveredStates\":")
+        out.push_u64(res.discovered_states)
+        out.push_str(",\"examinedEdges\":")
+        out.push_u64(res.examined_edges)
+        out.push_str(",\"maxStateDepth\":")
+        out.push_u64(res.max_state_depth)
+        out.push_str(",\"rawVerifyDepth\":")
+        out.push_u64(res.raw_verify_depth)
+        out.push_str(",\"spaceExhausted\":")
+        common.push_bool(mut out, res.space_exhausted)
+        if res.verdict == "PASS" {
+            out.push_str(",\"positiveReachability\":{\"fullVestClaimed\":")
+            common.push_bool(mut out, full_vest_claimed)
+            out.push_str(",\"revokedAfterClaim\":")
+            common.push_bool(mut out, revoked_after_claim)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        } else if res.verdict == "FAIL" {
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, res.violated_invariant, res.failure_id, res.detail, res.witness_steps)
+            out.push_str("}")
+        } else {
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        return out
+    }
+
+    let sp = verify.spec<VestingModel, VestingState, VestingAction>(model)
+    let opt_states: Option<u64> = if max_states_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_states_u32.to_u64()) }
+    let opt_depth: Option<u64> = if max_depth_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_depth_u32.to_u64()) }
+    let opts = verify.ExploreOptions {
+        name: mkey.clone(),
+        max_states: opt_states,
+        max_depth: opt_depth,
+        deadlock: false,
+    }
+    let found = sp.try_explore(opts)
+    let states_len: u64 = found.space.states_len()
+    let edges_len: u64 = found.space.generated_edges()
+    let exhausted: bool = found.space.is_exhausted()
+
+    let max_state_depth: u64 = 0u64
+    let full_vest_claimed: bool = false
+    let revoked_after_claim: bool = false
+    for i: u64 in 0..states_len {
+        let sid: verify.StateId = std.arena.Ordinal.of(i)
+        let tr: Vec<VestingAction> = found.space.trace(sid)
+        if tr.len() > max_state_depth {
+            max_state_depth = tr.len()
+        }
+        match found.space.get_cloned(i) {
+            .Some(st) => {
+                if st.slot == 3u8 && st.claimed == 3u8 && !st.revoked { full_vest_claimed = true }
+                if st.revoked && st.claimed > 0u8 && st.claimed <= st.vested_at_revocation { revoked_after_claim = true }
+            }
+            .None => {}
+        }
+    }
+
+    common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify", model_key: mkey, model_id: "M4-token-vesting", short_id: "M4", variant })
+    match found.verdict {
+        .Proved { stats } => {
+            let raw_depth: u64 = match stats {
+                .Graph { depth, .. } => depth.to_u64(),
+                .Linear { .. } => 0u64,
+            }
+            out.push_str(",\"verdict\":\"PASS\",\"verifyProofKind\":\"Proved\",\"terminationReason\":\"EXHAUSTIVE\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(raw_depth)
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":{\"fullVestClaimed\":")
+            common.push_bool(mut out, full_vest_claimed)
+            out.push_str(",\"revokedAfterClaim\":")
+            common.push_bool(mut out, revoked_after_claim)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Bounded { states, edges, depth, reason } => {
+            let reason_str: str = match reason {
+                .MaxStates => "MAX_STATES",
+                .MaxDepth => "MAX_DEPTH",
+            }
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Bounded\",\"terminationReason\":")
+            common.push_json_escaped(mut out, reason_str)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(depth.to_u64())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Violated { id, detail, witness, .. } => {
+            let steps: Vec<VestingAction> = match witness {
+                .Trace { steps, .. } => steps,
+                .Lasso { stem, .. } => stem,
+                .Edge { steps, .. } => steps,
+                .Tape { .. } => [],
+            }
+            let inv_id: str = match id.kind {
+                .Custom(label) => label,
+                _ => id.kind.text(),
+            }
+            out.push_str(",\"verdict\":\"FAIL\",\"verifyProofKind\":\"Violated\",\"terminationReason\":\"VIOLATION\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(steps.len())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, inv_id, id.text(), detail, steps)
+            out.push_str("}")
+        }
+        .Sampled { .. } => {
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Sampled\",\"terminationReason\":\"SAMPLED\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Unknown { detail, .. } => {
+            out.push_str(",\"verdict\":\"ERROR\",\"verifyProofKind\":\"Unknown\",\"terminationReason\":\"UNKNOWN\",\"detail\":")
+            common.push_json_escaped(mut out, detail)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+    }
+    out
+}
+
+pub fn step_by_id(guarded: bool, state_id: u32, action_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    let a = match action_from_id(action_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    match step_vesting(guarded, s, a) {
+        .Some(nxt) => state_to_id(nxt).to_i32(),
+        .None => -1i32,
+    }
+}
+
+pub fn check_state_by_id(state_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    if check_invariants_ok(s) { 1i32 } else { 0i32 }
+}
+
+pub fn actions_mask_by_id(guarded: bool, state_id: u32) -> u32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return 0u32,
+    }
+    let mask: u32 = 0u32
+    if !s.revoked { mask = mask | 1u32 }
+    if s.slot < 3u8 { mask = mask | 2u32 }
+    if s.slot >= 1u8 {
+        let cap: u8 = if guarded && s.revoked {
+            if s.vested_at_revocation == 255u8 { 0u8 } else { s.vested_at_revocation }
+        } else {
+            vested_at(s.slot)
+        }
+        if s.claimed < cap { mask = mask | 4u32 }
+    }
+    mask
+}

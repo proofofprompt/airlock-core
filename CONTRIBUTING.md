@@ -23,20 +23,46 @@ git commit -s -m "fix(evidence): reject trailing bytes in strict JSON parser"
 
 ## Development Workflow
 
+**Prerequisites:** Node.js `>= 22.0.0` and Python `>= 3.9` (stdlib only). No `npm install` or network access is required for offline validation.
+
 1. Fork the repository and create a topic branch from `main`.
-2. Make focused, minimal changes. Keep core packages (`@al9/engine`, `@al9/authoring`, `@al9/evidence`, `@airlock-nine/snapshots`) strictly **zero third-party runtime dependencies**.
+2. Make focused, minimal changes. Keep all six workspace packages (`@al9/engine`, `@al9/authoring`, `@al9/evidence`, `@airlock-nine/snapshots`, `@al9/cli`, `@al9/sdk`) strictly **zero third-party runtime dependencies**.
 3. Never commit secrets, keypairs, `.env` files, or binary artifacts exceeding `10 MiB` (such as generated Mode B `.wasm` or `.vfs` files).
-4. Run the full validation suite before opening a pull request:
+4. Run the full offline validation, test, and release-rehearsal suites before opening a pull request:
 
 ```bash
-npm run validate
+npm run validate:artifacts   # Hygiene, 4 SHA256SUMS manifests (118 entries), evidence, engine + oracles, snapshots, demo & demo:m3
+npm run test:all             # All 10 offline suites (evidence, engine, snapshots, cli, model-template, models, sdk, action, interop, conformance)
+npm run test:release         # Offline release & v0.1.0 rollback rehearsal (publishAttempted=false, networkUsed=false)
 ```
 
-If you have built the optional Mode B binaries locally (`packages/authoring/dist/`), also run:
+Standalone offline demonstrations can also be run individually (`npm run demo`, `npm run demo:m3`). Note that running `@al9/cli` (`airlock check`) against deliberately faulty `*-teaching` models is **expected** to exit with code `1` (`FAIL` — valid counterexample finding, not a tool crash); see [docs/CLI-REFERENCE.md](docs/CLI-REFERENCE.md#exit-code-contract).
+
+For optional **Path C** source reproduction (pinned Blood `v0.0.24` + `wasi-sdk-35.0`, Mode A byte-exact rebuilds, and Mode B `packages/authoring/dist/` builds):
 
 ```bash
+bash scripts/fetch-toolchains.sh --with-source
+npm run test:engine:rebuild
+sh packages/authoring/scripts/build.sh
 npm run test:authoring
 ```
+
+For detailed onboarding timings, issue triage, format-change proposals, independent review roles, and starter tasks, see [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md).
+
+---
+
+## Issue Triage, Format Changes & Review Roles
+
+- **Issue Triage:** Bug reports and enhancements are triaged by package (`pkg:engine`, `pkg:evidence`, `pkg:authoring`, `pkg:snapshots`, `area:solana`, `area:docs`), type, and priority (`P0`–`P2`). See [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md#2-issue-triage-workflow).
+- **Format-Change Proposals:** Any change affecting `al9-engine-v1`, `al9.evidence-bundle.v1`, `al9.merkle.v1`, or `AL9VFS1` requires a `format-change` proposal issue, deterministic golden vectors, cross-implementation parity checks, and dual sign-off before merge. See [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md#3-format-change-proposal-process) and [docs/PACKAGE-INVENTORY.md](docs/PACKAGE-INVENTORY.md).
+- **Independent Review Roles:** Changes to verification semantics, canonical formats, or public scientific claims require independent review across Domain Maintainer, Determinism & Format Reviewer, and Scientific Integrity Reviewer roles. See [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md#4-independent-review-roles).
+- **Starter Tasks:** New contributors can pick up well-scoped offline starter tasks listed in [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md#6-concrete-starter-tasks-for-new-contributors).
+
+---
+
+## Security & Private Vulnerability Disclosure
+
+Do **not** open public issues or pull requests for security vulnerabilities (including non-false-pass violations, digest/replay integrity bypasses, Merkle verification mismatches, or experimental Solana program bugs). Follow the private disclosure process in [SECURITY.md](SECURITY.md) (`hello@airlocknine.com`).
 
 ---
 
@@ -54,9 +80,9 @@ When contributing models, benchmarks, or documentation:
 
 ## Testing Expectations
 
-- Every bug fix in `packages/evidence`, `packages/engine`, `packages/authoring`, or `packages/snapshots` should include a regression test in the corresponding `test/` directory.
+- Every bug fix in `packages/evidence`, `packages/engine`, `packages/authoring`, `packages/snapshots`, `packages/cli`, `packages/sdk`, `models/`, or `tools/` should include a regression test in the corresponding `test/` directory.
 - Changes affecting canonical serialization or Merkle hashing must preserve byte-for-byte parity with the existing RFC 8785 JCS and `al9.merkle.v1` golden vectors.
-- All changes must pass `npm run hygiene` (`scripts/check-hygiene.mjs`).
+- All changes must pass `npm run validate:artifacts`, `npm run test:all`, `npm run test:release`, and `npm run hygiene` (`scripts/check-hygiene.mjs`).
 
 ---
 

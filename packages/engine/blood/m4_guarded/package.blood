@@ -1,0 +1,12 @@
+Package {
+    name: "m4_guarded"
+    src: "."
+    entry: "m4_guarded.root"
+    deps: [
+        Dep { name: "common", caps: [] }
+        Dep { name: "m4_core", caps: [] }
+    ]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["model_*"] }
+}

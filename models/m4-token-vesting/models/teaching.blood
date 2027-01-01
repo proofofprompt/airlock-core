@@ -1,0 +1,116 @@
+// @model-id: M4-token-vesting
+// @title: M4 · Token Vesting (Teaching — FAIL)
+// @variant: teaching
+// @domain: slot ∈ {0..3}, claimed ∈ {0..3}, revoked ∈ {false, true}, vested_at_revocation ∈ {255=null, 0..3}, claimed_before_cliff ∈ {false, true}
+// @assumption: Teaching variant sets `guarded: false`, failing to enforce the frozen vested_at_revocation ceiling on post-revocation claims.
+// @exclusion: Excludes SPL token accounts, PDA derivation, clock sysvar drift, CPI side effects, and arbitrary u64 arithmetic widths.
+// @invariant: M4_VESTING_CAP :: !claimed_before_cliff && claimed <= (revoked ? vested_at_revocation : vested_at(slot))
+// @actions: revoke, tick, claim_one
+namespace m4_token_vesting_teaching;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct VestingState {
+    pub slot: u8,
+    pub claimed: u8,
+    pub revoked: bool,
+    pub vested_at_revocation: u8, // 255 = null, 0..3 = frozen entitlement
+    pub claimed_before_cliff: bool,
+}
+
+@derive(Eq, Copy, Show)
+pub enum VestingAction {
+    Revoke,
+    Tick,
+    ClaimOne,
+}
+
+@derive(Copy)
+pub struct VestingModel {
+    pub guarded: bool,
+}
+
+fn vested_at(slot: u8) -> u8 {
+    if slot < 1u8 { 0u8 } else { slot }
+}
+
+fn action_label(a: VestingAction) -> str {
+    match a {
+        .Revoke => "revoke",
+        .Tick => "tick",
+        .ClaimOne => "claim_one",
+    }
+}
+
+fn step_vesting(m: VestingModel, s: VestingState, a: VestingAction) -> Option<VestingState> {
+    match a {
+        .Revoke => {
+            if s.revoked { return Option.None }
+            Option.Some(VestingState {
+                slot: s.slot,
+                claimed: s.claimed,
+                revoked: true,
+                vested_at_revocation: vested_at(s.slot),
+                claimed_before_cliff: s.claimed_before_cliff,
+            })
+        }
+        .Tick => {
+            if s.slot >= 3u8 { return Option.None }
+            Option.Some(VestingState {
+                slot: s.slot + 1u8,
+                claimed: s.claimed,
+                revoked: s.revoked,
+                vested_at_revocation: s.vested_at_revocation,
+                claimed_before_cliff: s.claimed_before_cliff,
+            })
+        }
+        .ClaimOne => {
+            if s.slot < 1u8 { return Option.None }
+            let cap: u8 = if m.guarded && s.revoked {
+                s.vested_at_revocation
+            } else {
+                vested_at(s.slot)
+            }
+            if s.claimed >= cap { return Option.None }
+            Option.Some(VestingState {
+                slot: s.slot,
+                claimed: s.claimed + 1u8,
+                revoked: s.revoked,
+                vested_at_revocation: s.vested_at_revocation,
+                claimed_before_cliff: s.claimed_before_cliff || s.slot < 1u8,
+            })
+        }
+    }
+}
+
+impl verify.Named<VestingAction> for VestingModel {
+    fn action_name(_m: VestingModel, a: VestingAction) -> str { action_label(a) }
+}
+
+impl verify.Model<VestingState, VestingAction> for VestingModel {
+    fn init(_m: VestingModel, mut out: Vec<VestingState>) {
+        out.push(VestingState {
+            slot: 0u8,
+            claimed: 0u8,
+            revoked: false,
+            vested_at_revocation: 255u8,
+            claimed_before_cliff: false,
+        })
+    }
+
+    fn actions(m: VestingModel, s: VestingState, mut out: Vec<VestingAction>) {
+        if step_vesting(m, s, .Revoke) is .Some { out.push(.Revoke) }
+        if step_vesting(m, s, .Tick) is .Some { out.push(.Tick) }
+        if step_vesting(m, s, .ClaimOne) is .Some { out.push(.ClaimOne) }
+    }
+
+    fn step(m: VestingModel, s: VestingState, a: VestingAction) -> Option<VestingState> {
+        step_vesting(m, s, a)
+    }
+
+    fn check(_m: VestingModel, s: VestingState, mut broken: Vec<verify.FailureId>) {
+        let cap: u8 = if s.revoked { s.vested_at_revocation } else { vested_at(s.slot) }
+        if s.claimed_before_cliff || s.claimed > cap {
+            broken.push(verify.FailureId.invariant("vesting_cap_breach", verify.FailureKind.Custom("M4_VESTING_CAP")))
+        }
+    }
+}

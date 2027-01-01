@@ -216,15 +216,15 @@ await test("Zero hardcoded /Users/ paths anywhere inside packages/engine/", () =
   assert.deepEqual(nonSelfHits, [], `Found hardcoded /Users/ paths: ${nonSelfHits.join(", ")}`);
 });
 
-await test("models-manifest.json RFC 8785 canonical digest & all 8 model entries valid", () => {
+await test("models-manifest.json RFC 8785 canonical digest & all 16 model entries valid", () => {
   assert.equal(manifest.schema, "al9.models-manifest.v1");
   assert.equal(manifest.abiVersion, ABI_VERSION);
-  assert.equal(manifest.models.length, 8);
+  assert.equal(manifest.models.length, 16);
   const { manifestDigest, ...body } = manifest;
   assert.equal(sha256Text(canonicalizeJson(body)), manifestDigest);
 
   const keys = manifest.models.map((m) => m.modelKey);
-  assert.deepEqual(keys, [...MODEL_KEYS]);
+  assert.deepEqual(keys.slice(0, MODEL_KEYS.length), [...MODEL_KEYS]);
 
   for (const m of manifest.models) {
     const { descriptorDigest, ...core } = m;

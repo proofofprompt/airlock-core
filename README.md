@@ -88,9 +88,11 @@ Actual output from `npm run demo:m3`:
 
 ---
 
-## 4. Reference Models (`M0`–`M3`)
+## 4. Reference Models (`M0`–`M7`)
 
-Mode A (`@al9/engine`) ships 8 freestanding, zero-import WebAssembly modules (`24.9–27.7 KiB` gzipped each; `210.2 KiB` total) covering 4 protocol abstractions in `guarded` (`PASS`) and `teaching` (`FAIL`) variants:
+Mode A (`@al9/engine`) ships 16 freestanding, zero-import WebAssembly modules (`416.6 KiB` gzipped total) covering 8 protocol abstractions (`M0`–`M7`) in `guarded` (`PASS`) and `teaching` (`FAIL`) variants:
+
+> **Surface Boundary:** A local checkout includes all 16 models (`M0`–`M7`), `@al9/cli`, `@al9/sdk`, `action.yml`, the model template/validator, and interop/conformance harnesses; no packages are published to npm yet (checkout/local only), and hosted interactive web demos currently cover `M0`–`M3`.
 
 | Model | Guarded (`PASS`) | Teaching (`FAIL`) | Shortest Teaching Counterexample |
 |---|---|---|---|
@@ -98,6 +100,10 @@ Mode A (`@al9/engine`) ships 8 freestanding, zero-import WebAssembly modules (`2
 | **M1 · Escrow Release** | `4` states / `3` transitions (`m1-guarded`) | `5` states / `4` transitions (`m1-teaching`) | `M1_MUTUAL_EXCLUSION` (depth 2): `release_one → refund_remaining` |
 | **M2 · Timelock Expiry** | `50` states / `94` transitions (`m2-guarded`) | `13` states / `16` transitions (`m2-teaching`) | `M2_UNLOCK_TIME` (depth 1): `withdraw_by_A` at `slot 0 < unlockSlot 2` |
 | **M3 · 2-of-3 Multisig** | `80` states / `120` transitions (`m3-guarded`) | `229` states / `302` transitions (`m3-teaching`) | `M3_QUALIFYING_QUORUM` (depth 4): `approve_A → approve_B → rotate_replace_A → execute` (`0` epoch-1 qualifying approvals) |
+| **M4 · Token Vesting** | `30` states / `42` transitions (`m4-guarded`) | `16` states / `17` transitions (`m4-teaching`) | `M4_VESTING_CAP` (depth 3): `revoke → tick → claim_one` (post-revocation claim exceeds frozen cap `0`) |
+| **M5 · Governance Proposal Lifecycle** | `12` states / `13` transitions (`m5-guarded`) | `14` states / `14` transitions (`m5-teaching`) | `M5_NO_EXECUTE_CANCELLED` (depth 6): `open_voting → cast_vote → cast_vote → close_and_queue → cancel → execute` |
+| **M6 · Revision-Bound Deployment Approval** | `6` states / `6` transitions (`m6-guarded`) | `8` states / `8` transitions (`m6-teaching`) | `M6_REVISION_BOUND_APPROVAL` (depth 3): `approve_rev1 → edit_to_rev2 → deploy` (deploys `rev2` under stale `rev1` approval) |
+| **M7 · Autonomous Agent Permissions** | `10` states / `15` transitions (`m7-guarded`) | `14` states / `18` transitions (`m7-teaching`) | `M7_ACTIVE_SCOPE_ONLY` (depth 3): `cache_privileged_grant → narrow_revoke_privileged → exec_privileged_tool` |
 
 See [docs/REFERENCE-MODELS.md](docs/REFERENCE-MODELS.md) for complete state domains, transition guards, invariants, and exclusions.
 
@@ -117,10 +123,17 @@ flowchart LR
 
 | Path | Package | Role |
 |---|---|---|
-| `packages/engine/` | `@al9/engine` | Mode A curated Blood `v0.0.24` WASM modules (`M0`–`M3`), `al9-engine-v1` runtime, Web Worker client, Python/JS reference oracles |
+| `packages/engine/` | `@al9/engine` | Mode A curated Blood `v0.0.24` WASM modules (`M0`–`M7`), `al9-engine-v1` runtime, Web Worker client, Python/JS reference oracles |
 | `packages/authoring/` | `@al9/authoring` | Mode B Blood `v0.0.24` compiler/BIR VM runtime, `AL9VFS1` pack, desktop capability gate, Tier-2 installer, 7 starter templates |
 | `packages/evidence/` | `@al9/evidence` | Zero-dependency `al9.evidence-bundle.v1` schema, strict JSON parser, RFC 8785 JCS canonicalization, Mode A/B independent replay |
 | `packages/snapshots/` | `@airlock-nine/snapshots` | Deterministic synthetic snapshot generator, Merkle Format v1 (`al9.merkle.v1`), 7-state local eligibility client |
+| `packages/cli/` | `@al9/cli` | Standalone offline CLI (`airlock`) for Mode A verification, canonical evidence export, independent replay, and reporting |
+| `packages/sdk/` | `@al9/sdk` | Zero-dependency TypeScript/ESM SDK for Mode A verification, evidence replay, summarization, and trace conformance hooks |
+| `action.yml` | GitHub Action | Composite GitHub Action running offline `@al9/cli` checks, evidence export, and replay in CI workflows |
+| `models/` | Reference Models (`M4`–`M7`) | `al9.model-package.v1` packages (`M4`–`M7`) with WASM-generated evidence bundles and reference explorer parity tests |
+| `templates/model-template/` + `tools/model-template/` | Model Template & Validator | `al9.model-package.v1` starter scaffold and offline manifest/evidence/replay validator (`npm run validate:model`) |
+| `tools/interop/` | ITF Interop Harness | Informal Trace Format (ITF) export/import and cross-language (Node.js/Python/Rust) RFC 8785 JCS & corpus parity checks |
+| `tools/conformance/` | TS Conformance Harness | TypeScript implementation-to-model trace conformance runner (`npm run test:conformance`) |
 | `examples/cli-demo/` | Standalone CLI Demos | Zero-dependency Node.js demonstrations (`demo.mjs` and `m3-demo.mjs`) |
 | `solana/` | Experimental Solana Programs | Anchor `0.32.1` programs (`airlock_registry`, `airlock_merkle_drop`), localnet tests, read-only Devnet inspectors (`audited: false`) |
 | `docs/` | Technical Documentation | Architecture, API reference, reference models, authoring, browser matrix, benchmarks, reproducibility (CC-BY-4.0) |
@@ -149,7 +162,7 @@ See [docs/EVIDENCE-FORMAT.md](docs/EVIDENCE-FORMAT.md).
 | **Execution Model** | Ahead-of-time compiled freestanding `wasm32-unknown-unknown` (`--opt z`, `--max-memory=67108864`) | Blood `v0.0.24` K2 frontend + BIR lowerer + **BIR Bytecode VM** (`blood.eval`) over `AL9VFS1` (`std` 387 files + `pkg/verify 0.1.0` 17 files) |
 | **In-Browser AOT `.wasm` Emission** | N/A (precompiled offline) | **Not supported** (native driver requires POSIX `dladdr` + `clang`/`wasm-ld`) |
 | **Host Imports** | `0` host imports | `0` host imports, `0` C stubs |
-| **Payload Size (Gzip)** | `24.9–27.7 KiB` per model (`210.2 KiB` total for all 8) | `11.05 MB` combined (`browser-compiler.wasm` + `stdlib-verify-v0.0.24.vfs`, built locally) |
+| **Payload Size (Gzip)** | `24.8–28.0 KiB` per model (`416.6 KiB` total for all 16) | `11.05 MB` combined (`browser-compiler.wasm` + `stdlib-verify-v0.0.24.vfs`, built locally) |
 | **Target State Envelope** | Up to `100,000` states / `1,000,000` edges | `1,000–5,000` states (hard max `5,000`) |
 | **Memory Footprint** | `1.31–1.38 MiB` (`M0`–`M3`) to `~40 MiB` (`100k` wide); `64 MiB` cap | `328–333 MiB` baseline VFS; up to `581 MiB` at `5,000` states |
 | **Platform Policy** | Desktop + Mobile + Node.js 22+ (no `COOP`/`COEP` required) | Desktop-only (`>= 768px`, `>= 4 GiB` device memory) + Node.js 22+ |
@@ -198,7 +211,7 @@ The optional `solana/` directory contains two Anchor `0.32.1` reference programs
 - Both programs are **experimental and unaudited** (`audited: false`).
 - **Localnet and Solana Devnet only** (`mainnetAuthorized: false`); no mainnet deployment is authorized.
 - No real rewards, distributions, or wallet connections are required to use Airlock Core.
-- Optional Node.js Solana client lockfiles (`solana/clients/*/package-lock.json`) transitively reference `rpc-websockets@9.3.10` (`LGPL-3.0-only`, via `@solana/web3.js@1.98.2`) and carry upstream `@coral-xyz/anchor@0.32.1` / `@solana/web3.js` v1 transitive advisories that require a future `@solana/kit` framework migration; none of these packages are vendored into this repository, and all four core runtime packages remain strictly zero-dependency.
+- Optional Node.js Solana client lockfiles (`solana/clients/*/package-lock.json`) transitively reference `rpc-websockets@9.3.10` (`LGPL-3.0-only`, via `@solana/web3.js@1.98.2`) and carry upstream `@coral-xyz/anchor@0.32.1` / `@solana/web3.js` v1 transitive advisories that require a future `@solana/kit` framework migration; none of these packages are vendored into this repository, and all six core workspace packages remain strictly zero-dependency.
 
 See [solana/README.md](solana/README.md) and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
@@ -207,16 +220,25 @@ See [solana/README.md](solana/README.md) and [THIRD-PARTY-NOTICES.txt](THIRD-PAR
 ## 10. Technical Documentation Index
 
 - [docs/QUICKSTART.md](docs/QUICKSTART.md) — Path A, B, and C onboarding commands
-- [docs/REFERENCE-MODELS.md](docs/REFERENCE-MODELS.md) — `M0`–`M3` specifications, invariants, and exclusions
+- [docs/REFERENCE-MODELS.md](docs/REFERENCE-MODELS.md) — `M0`–`M7` specifications, invariants, and exclusions
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System architecture, Mode A vs Mode B, verdict discipline
-- [docs/API-REFERENCE.md](docs/API-REFERENCE.md) — Public ES module APIs for all four packages
+- [docs/API-REFERENCE.md](docs/API-REFERENCE.md) — Public ES module APIs for core packages
+- [docs/CLI-REFERENCE.md](docs/CLI-REFERENCE.md) — `@al9/cli` commands, options, and exit code contract
+- [docs/SDK-REFERENCE.md](docs/SDK-REFERENCE.md) — `@al9/sdk` TypeScript/ESM API and trace conformance hooks
+- [docs/GITHUB-ACTION.md](docs/GITHUB-ACTION.md) — `action.yml` CI integration, inputs, outputs, and examples
 - [docs/EVIDENCE-FORMAT.md](docs/EVIDENCE-FORMAT.md) — `al9.evidence-bundle.v1`, RFC 8785 JCS, and replay semantics
 - [docs/MODEL-AUTHORING.md](docs/MODEL-AUTHORING.md) — Writing Blood `v0.0.24` + `pkg/verify 0.1.0` models
+- [docs/MODEL-TEMPLATE.md](docs/MODEL-TEMPLATE.md) — `al9.model-package.v1` package structure and validator
+- [docs/ITF-INTEROPERABILITY.md](docs/ITF-INTEROPERABILITY.md) — Informal Trace Format (ITF) adapter and cross-language verification
+- [docs/TS-CONFORMANCE.md](docs/TS-CONFORMANCE.md) — TypeScript implementation trace conformance testing
 - [docs/BROWSER-INTEGRATION.md](docs/BROWSER-INTEGRATION.md) — Worker integration, desktop gating, compatibility matrix
 - [docs/SNAPSHOT-FORMAT.md](docs/SNAPSHOT-FORMAT.md) — Deterministic snapshot pipeline and Merkle v1 format
 - [docs/BENCHMARK-METHODOLOGY.md](docs/BENCHMARK-METHODOLOGY.md) — Separated Mode A/B and Native/Node/Browser benchmarks
 - [docs/KNOWN-LIMITATIONS.md](docs/KNOWN-LIMITATIONS.md) — Toolchain maturity, AOT NO-GO, non-audit boundaries
 - [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) — Pinned toolchains, SHA-256 verification, and source rebuilds
+- [docs/PACKAGE-INVENTORY.md](docs/PACKAGE-INVENTORY.md) — Package ownership, build inputs, format versions, `SHA256SUMS`, and rollback procedure
+- [docs/RELEASE-PROCESS.md](docs/RELEASE-PROCESS.md) — Semantic versioning, compatibility matrix, and offline release/rollback rehearsal
+- [docs/CONTRIBUTOR-GUIDE.md](docs/CONTRIBUTOR-GUIDE.md) — Issue triage, format-change proposals, review roles, onboarding timings, and starter tasks
 
 ---
 

@@ -1,0 +1,147 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M0-two-door-airlock",
+    "revision": "1.0.0",
+    "variant": "teaching",
+    "sourceSha256": "ce00c1a84f9786d20948a22917759a07ec873975ac96d065a7722f0c2ca97a66",
+    "assumptions": [
+      "Two discrete boolean doors; atomic single-door actuation."
+    ],
+    "initialState": {
+      "inner": false,
+      "outer": false
+    },
+    "finiteDomains": {
+      "inner": [
+        false,
+        true
+      ],
+      "outer": [
+        false,
+        true
+      ]
+    },
+    "invariants": [
+      {
+        "id": "M0_MUTUAL_EXCLUSION",
+        "expression": "!(inner && outer)"
+      }
+    ],
+    "actions": [
+      "open_inner",
+      "open_outer",
+      "close_inner",
+      "close_outer"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m0-teaching",
+    "wasmSha256": "e2cf78a9ab01face3dc6b320a918ec949f290089234806d3b47db1a9a44f66cd",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "FAIL",
+    "terminationReason": "VIOLATION_FOUND",
+    "discoveredStates": 4,
+    "examinedEdges": 6,
+    "maxStateDepth": 2,
+    "rawVerifyDepth": 2,
+    "violatedInvariantId": "M0_MUTUAL_EXCLUSION",
+    "witnessDigest": "4b166f137e07ef0ba5a022a53492487c6a9ca17c26d06b81f2f9933a95003a76"
+  },
+  "witness": {
+    "violatedInvariantId": "M0_MUTUAL_EXCLUSION",
+    "stepCount": 2,
+    "initialState": {
+      "inner": false,
+      "outer": false
+    },
+    "actions": [
+      "open_inner",
+      "open_outer"
+    ],
+    "states": [
+      {
+        "inner": false,
+        "outer": false
+      },
+      {
+        "inner": true,
+        "outer": false
+      },
+      {
+        "inner": true,
+        "outer": true
+      }
+    ],
+    "steps": [
+      {
+        "index": 1,
+        "action": "open_inner",
+        "resultingState": {
+          "inner": true,
+          "outer": false
+        },
+        "fromState": {
+          "inner": false,
+          "outer": false
+        },
+        "changedFields": [
+          {
+            "field": "inner",
+            "from": false,
+            "to": true
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "action": "open_outer",
+        "resultingState": {
+          "inner": true,
+          "outer": true
+        },
+        "fromState": {
+          "inner": true,
+          "outer": false
+        },
+        "changedFields": [
+          {
+            "field": "outer",
+            "from": false,
+            "to": true
+          }
+        ]
+      }
+    ]
+  },
+  "digests": {
+    "descriptorDigest": "08d63c8010aefbf2f9b0b57e50d9c1560fedd87aa246bdf7eab422b93e5b8d99",
+    "buildDigest": "1ccc69a774108bea213a0bff1a5269f937ce17b63f41293c7dcac1a9b86998ec",
+    "witnessDigest": "4b166f137e07ef0ba5a022a53492487c6a9ca17c26d06b81f2f9933a95003a76",
+    "reportDigest": "627734a240f8c36d9146cdb4ec3eb09e7e572e15c4205cc103b85f27956d5440",
+    "bundleDigest": "300f172d100f52f6483fbdc0d770f5ae6eea466838ca495339ad5b9abe83f003"
+  },
+  "nonDeterministicObservation": {
+    "exportedAtUtc": "2026-12-31T00:00:00.000Z",
+    "solveMs": 1,
+    "memoryAfterBytes": 1048576
+  }
+}

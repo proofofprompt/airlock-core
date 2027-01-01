@@ -1,0 +1,546 @@
+/// Airlock Nine Mode A: M6 (Revision-Bound Deployment Approval) finite-state model (`al9-engine-v1`).
+/// Uses official Blood `pkg/verify 0.1.0` and native bounded-edge BFS over `verify.Model<S, A>`.
+namespace m6_core;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct DeploymentState {
+    pub staged_revision: u8,   // 1 or 2
+    pub approved: bool,
+    pub approved_revision: u8, // 0=null, 1, 2
+    pub deployed: bool,
+    pub deployed_revision: u8, // 0=null, 1, 2
+}
+
+@derive(Eq, Copy, Show)
+pub enum DeploymentAction {
+    ApproveRev1,
+    ApproveRev2,
+    EditToRev2,
+    Deploy,
+}
+
+@derive(Copy)
+pub struct DeploymentModel {
+    pub guarded: bool,
+}
+
+pub fn initial_state() -> DeploymentState {
+    DeploymentState {
+        staged_revision: 1u8,
+        approved: false,
+        approved_revision: 0u8,
+        deployed: false,
+        deployed_revision: 0u8,
+    }
+}
+
+/// Bijective mixed-radix encoding over 2 * 2 * 3 * 2 * 3 = 72 states (initial = 0).
+pub fn state_to_id(s: DeploymentState) -> u32 {
+    let sr_i: u32 = (s.staged_revision - 1u8).to_u32()
+    let app_i: u32 = if s.approved { 1u32 } else { 0u32 }
+    let ar_i: u32 = s.approved_revision.to_u32()
+    let dep_i: u32 = if s.deployed { 1u32 } else { 0u32 }
+    let dr_i: u32 = s.deployed_revision.to_u32()
+    ((((sr_i * 2u32 + app_i) * 3u32 + ar_i) * 2u32 + dep_i) * 3u32) + dr_i
+}
+
+pub fn state_from_id(id: u32) -> Option<DeploymentState> {
+    if id >= 72u32 {
+        return Option.None
+    }
+    let x: u32 = id
+    let dr_i: u32 = x % 3u32
+    x = x / 3u32
+    let dep_i: u32 = x % 2u32
+    x = x / 2u32
+    let ar_i: u32 = x % 3u32
+    x = x / 3u32
+    let app_i: u32 = x % 2u32
+    x = x / 2u32
+    let sr_i: u32 = x
+    Option.Some(DeploymentState {
+        staged_revision: (sr_i + 1u32).to_u8(),
+        approved: app_i != 0u32,
+        approved_revision: ar_i.to_u8(),
+        deployed: dep_i != 0u32,
+        deployed_revision: dr_i.to_u8(),
+    })
+}
+
+pub fn action_id_of(a: DeploymentAction) -> u32 {
+    match a {
+        .ApproveRev1 => 0u32,
+        .ApproveRev2 => 1u32,
+        .EditToRev2 => 2u32,
+        .Deploy => 3u32,
+    }
+}
+
+pub fn action_name_str(a: DeploymentAction) -> str {
+    match a {
+        .ApproveRev1 => "approve_rev1",
+        .ApproveRev2 => "approve_rev2",
+        .EditToRev2 => "edit_to_rev2",
+        .Deploy => "deploy",
+    }
+}
+
+pub fn action_from_id(id: u32) -> Option<DeploymentAction> {
+    if id == 0u32 { Option.Some(.ApproveRev1) }
+    else if id == 1u32 { Option.Some(.ApproveRev2) }
+    else if id == 2u32 { Option.Some(.EditToRev2) }
+    else if id == 3u32 { Option.Some(.Deploy) }
+    else { Option.None }
+}
+
+pub fn step_deployment(guarded: bool, s: DeploymentState, a: DeploymentAction) -> Option<DeploymentState> {
+    if s.deployed { return Option.None }
+    match a {
+        .ApproveRev1 => {
+            if s.staged_revision != 1u8 || (s.approved && s.approved_revision == 1u8) {
+                return Option.None
+            }
+            Option.Some(DeploymentState {
+                staged_revision: s.staged_revision,
+                approved: true,
+                approved_revision: 1u8,
+                deployed: s.deployed,
+                deployed_revision: s.deployed_revision,
+            })
+        }
+        .ApproveRev2 => {
+            if s.staged_revision != 2u8 || (s.approved && s.approved_revision == 2u8) {
+                return Option.None
+            }
+            Option.Some(DeploymentState {
+                staged_revision: s.staged_revision,
+                approved: true,
+                approved_revision: 2u8,
+                deployed: s.deployed,
+                deployed_revision: s.deployed_revision,
+            })
+        }
+        .EditToRev2 => {
+            if s.staged_revision != 1u8 { return Option.None }
+            if guarded {
+                Option.Some(DeploymentState {
+                    staged_revision: 2u8,
+                    approved: false,
+                    approved_revision: 0u8,
+                    deployed: s.deployed,
+                    deployed_revision: s.deployed_revision,
+                })
+            } else {
+                Option.Some(DeploymentState {
+                    staged_revision: 2u8,
+                    approved: s.approved,
+                    approved_revision: s.approved_revision,
+                    deployed: s.deployed,
+                    deployed_revision: s.deployed_revision,
+                })
+            }
+        }
+        .Deploy => {
+            let can_deploy: bool = if guarded {
+                s.approved && s.approved_revision == s.staged_revision
+            } else {
+                s.approved
+            }
+            if !can_deploy { return Option.None }
+            Option.Some(DeploymentState {
+                staged_revision: s.staged_revision,
+                approved: s.approved,
+                approved_revision: s.approved_revision,
+                deployed: true,
+                deployed_revision: s.staged_revision,
+            })
+        }
+    }
+}
+
+pub fn check_invariants_ok(s: DeploymentState) -> bool {
+    !s.deployed || (s.approved && s.deployed_revision == s.approved_revision)
+}
+
+impl verify.Named<DeploymentAction> for DeploymentModel {
+    fn action_name(_m: DeploymentModel, a: DeploymentAction) -> str {
+        action_name_str(a)
+    }
+}
+
+impl verify.Model<DeploymentState, DeploymentAction> for DeploymentModel {
+    fn init(_m: DeploymentModel, mut out: Vec<DeploymentState>) {
+        out.push(initial_state())
+    }
+
+    fn actions(m: DeploymentModel, s: DeploymentState, mut out: Vec<DeploymentAction>) {
+        if s.deployed { return }
+        if s.staged_revision == 1u8 && !(s.approved && s.approved_revision == 1u8) {
+            out.push(.ApproveRev1)
+        }
+        if s.staged_revision == 2u8 && !(s.approved && s.approved_revision == 2u8) {
+            out.push(.ApproveRev2)
+        }
+        if s.staged_revision == 1u8 {
+            out.push(.EditToRev2)
+        }
+        let can_deploy: bool = if m.guarded {
+            s.approved && s.approved_revision == s.staged_revision
+        } else {
+            s.approved
+        }
+        if can_deploy {
+            out.push(.Deploy)
+        }
+    }
+
+    fn step(m: DeploymentModel, s: DeploymentState, a: DeploymentAction) -> Option<DeploymentState> {
+        step_deployment(m.guarded, s, a)
+    }
+
+    fn check(_m: DeploymentModel, s: DeploymentState, mut broken: Vec<verify.FailureId>) {
+        if !check_invariants_ok(s) {
+            broken.push(verify.FailureId.invariant("stale_revision_approval", verify.FailureKind.Custom("M6_REVISION_BOUND_APPROVAL")))
+        }
+    }
+}
+
+priv fn push_opt_rev(mut out: std.bytes.Bytes, v: u8) {
+    if v == 0u8 {
+        out.push_str("null")
+    } else {
+        out.push_u64(v.to_u64())
+    }
+}
+
+priv fn push_state_obj(mut out: std.bytes.Bytes, s: DeploymentState) {
+    out.push_str("{\"stagedRevision\":")
+    out.push_u64(s.staged_revision.to_u64())
+    out.push_str(",\"approved\":")
+    common.push_bool(mut out, s.approved)
+    out.push_str(",\"approvedRevision\":")
+    push_opt_rev(mut out, s.approved_revision)
+    out.push_str(",\"deployed\":")
+    common.push_bool(mut out, s.deployed)
+    out.push_str(",\"deployedRevision\":")
+    push_opt_rev(mut out, s.deployed_revision)
+    out.push_str("}")
+}
+
+priv fn push_witness_json(mut out: std.bytes.Bytes, guarded: bool, inv_id: str, fid: str, detail: str, steps: Vec<DeploymentAction>) {
+    out.push_str(",\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"witnessStepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"witnessActions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"witness\":{\"violatedInvariantId\":")
+    common.push_json_escaped(mut out, inv_id)
+    out.push_str(",\"failureId\":")
+    common.push_json_escaped(mut out, fid)
+    out.push_str(",\"detail\":")
+    common.push_json_escaped(mut out, detail)
+    out.push_str(",\"stepCount\":")
+    out.push_u64(steps.len())
+    out.push_str(",\"initialStateId\":0,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"actions\":[")
+    for i: u64 in 0..steps.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        common.push_json_escaped(mut out, action_name_str(steps[i]))
+    }
+    out.push_str("],\"steps\":[")
+    let cur = initial_state()
+    out.push_str("{\"step\":0,\"action\":null,\"actionId\":null,\"stateId\":")
+    out.push_u64(state_to_id(cur).to_u64())
+    out.push_str(",\"state\":")
+    push_state_obj(mut out, cur)
+    out.push_str(",\"invariantHolds\":")
+    common.push_bool(mut out, check_invariants_ok(cur))
+    out.push_str("}")
+    for i: u64 in 0..steps.len() {
+        let act: DeploymentAction = steps[i]
+        let nxt: DeploymentState = match step_deployment(guarded, cur, act) {
+            .Some(s2) => s2,
+            .None => cur,
+        }
+        cur = nxt
+        out.push_str(",{\"step\":")
+        out.push_u64(i + 1u64)
+        out.push_str(",\"action\":")
+        common.push_json_escaped(mut out, action_name_str(act))
+        out.push_str(",\"actionId\":")
+        out.push_u64(action_id_of(act).to_u64())
+        out.push_str(",\"stateId\":")
+        out.push_u64(state_to_id(cur).to_u64())
+        out.push_str(",\"state\":")
+        push_state_obj(mut out, cur)
+        out.push_str(",\"invariantHolds\":")
+        common.push_bool(mut out, check_invariants_ok(cur))
+        out.push_str("}")
+    }
+    out.push_str("]}")
+}
+
+pub fn run_metadata_json(guarded: bool) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(3072u64)
+    let mkey: str = if guarded { "m6-guarded" } else { "m6-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    out.push_str("{\"abiVersion\":\"al9-engine-v1\",\"compilerVersion\":\"0.0.24\",\"compilerCommit\":\"41b020de0f8213cccfbd1d538d937ca0eb4b9c1a\",\"verifyLibrary\":\"pkg/verify 0.1.0\",\"engine\":\"blood-pkg-verify\",\"modelKey\":")
+    common.push_json_escaped(mut out, mkey)
+    out.push_str(",\"modelId\":\"M6-revision-deployment-approval\",\"shortId\":\"M6\",\"title\":\"M6 · Revision-Bound Deployment Approval\",\"variant\":")
+    common.push_json_escaped(mut out, variant)
+    out.push_str(",\"description\":")
+    if guarded {
+        common.push_json_escaped(mut out, "Revision-bound deployment approval model (guarded). Staging revision 2 invalidates any prior rev1 approval and deploy enforces approvedRevision == stagedRevision.")
+    } else {
+        common.push_json_escaped(mut out, "Revision-bound deployment approval teaching model (unguarded). Staging revision 2 leaves prior rev1 approval intact and deploy checks only approved, yielding approve_rev1 -> edit_to_rev2 -> deploy.")
+    }
+    out.push_str(",\"initialStateId\":0,\"stateIdDomainSize\":72,\"initialState\":")
+    push_state_obj(mut out, initial_state())
+    out.push_str(",\"finiteDomains\":[{\"field\":\"stagedRevision\",\"type\":\"int\",\"domain\":[1,2],\"initial\":1,\"role\":\"Currently staged revision\"},{\"field\":\"approved\",\"type\":\"bool\",\"domain\":[false,true],\"initial\":false,\"role\":\"Whether an approval is active\"},{\"field\":\"approvedRevision\",\"type\":\"int|null\",\"domain\":[null,1,2],\"initial\":null,\"role\":\"Revision bound to the approval\"},{\"field\":\"deployed\",\"type\":\"bool\",\"domain\":[false,true],\"initial\":false,\"role\":\"Whether production deployment occurred\"},{\"field\":\"deployedRevision\",\"type\":\"int|null\",\"domain\":[null,1,2],\"initial\":null,\"role\":\"Revision deployed to production\"}]")
+    out.push_str(",\"actionOrder\":[\"approve_rev1\",\"approve_rev2\",\"edit_to_rev2\",\"deploy\"]")
+    if guarded {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"approve_rev1\",\"guard\":\"!deployed && stagedRevision == 1 && !(approved && approvedRevision == 1)\",\"effect\":\"approved = true, approvedRevision = 1\"},{\"id\":1,\"action\":\"approve_rev2\",\"guard\":\"!deployed && stagedRevision == 2 && !(approved && approvedRevision == 2)\",\"effect\":\"approved = true, approvedRevision = 2\"},{\"id\":2,\"action\":\"edit_to_rev2\",\"guard\":\"!deployed && stagedRevision == 1\",\"effect\":\"stagedRevision = 2, approved = false, approvedRevision = null\"},{\"id\":3,\"action\":\"deploy\",\"guard\":\"!deployed && approved && approvedRevision == stagedRevision\",\"effect\":\"deployed = true, deployedRevision = stagedRevision\"}]")
+    } else {
+        out.push_str(",\"allowedTransitions\":[{\"id\":0,\"action\":\"approve_rev1\",\"guard\":\"!deployed && stagedRevision == 1 && !(approved && approvedRevision == 1)\",\"effect\":\"approved = true, approvedRevision = 1\"},{\"id\":1,\"action\":\"approve_rev2\",\"guard\":\"!deployed && stagedRevision == 2 && !(approved && approvedRevision == 2)\",\"effect\":\"approved = true, approvedRevision = 2\"},{\"id\":2,\"action\":\"edit_to_rev2\",\"guard\":\"!deployed && stagedRevision == 1\",\"effect\":\"stagedRevision = 2 (retains stale approval)\"},{\"id\":3,\"action\":\"deploy\",\"guard\":\"!deployed && approved (revision binding omitted)\",\"effect\":\"deployed = true, deployedRevision = stagedRevision\"}]")
+    }
+    out.push_str(",\"assumptions\":[\"Single deployment pipeline staging monotonic revisions 1 and 2, with at most one production deployment.\",\"Approval actions bind an approval record to the currently staged revision.\",\"Staging a new revision (edit_to_rev2) must invalidate any approval granted for a previous revision.\"]")
+    out.push_str(",\"invariants\":[{\"id\":\"M6_REVISION_BOUND_APPROVAL\",\"formula\":\"!deployed || (approved && deployedRevision == approvedRevision)\",\"description\":\"Production deployment of revision R requires an active approval bound specifically to revision R; editing/staging a new revision invalidates prior approvals.\"}]")
+    if guarded {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"PASS\",\"discoveredStates\":6,\"examinedEdges\":6,\"maxStateDepth\":3,\"summary\":\"Exhaustive PASS over 6 reachable states and 6 directed edges at max depth 3.\"}")
+    } else {
+        out.push_str(",\"expectedOutcome\":{\"verdict\":\"FAIL\",\"violatedInvariantId\":\"M6_REVISION_BOUND_APPROVAL\",\"witnessStepCount\":3,\"witnessActions\":[\"approve_rev1\",\"edit_to_rev2\",\"deploy\"],\"summary\":\"FAIL at depth 3 via approve_rev1 -> edit_to_rev2 -> deploy violating M6_REVISION_BOUND_APPROVAL.\"}")
+    }
+    out.push_str(",\"knownLimitations\":[\"Excludes cryptographic signature verification, CI/CD runner compromise, rollback workflows, and multi-environment promotion.\",\"Synthetic finite-state abstraction; does not audit deployed smart-contract bytecode or CI/CD infrastructure.\"]")
+    out.push_str(",\"disclaimer\":")
+    common.push_json_escaped(mut out, common.synthetic_disclaimer())
+    out.push_str("}")
+    out
+}
+
+pub fn run_verify_json(guarded: bool, max_states_u32: u32, max_edges_u32: u32, max_depth_u32: u32) -> std.bytes.Bytes {
+    let model = DeploymentModel { guarded }
+    let mkey: str = if guarded { "m6-guarded" } else { "m6-teaching" }
+    let variant: str = if guarded { "guarded" } else { "teaching" }
+    let out = std.bytes.Bytes.with_capacity(2048u64)
+
+    if max_edges_u32 != 0xFFFF_FFFFu32 {
+        let res = common.explore_bounded<DeploymentModel, DeploymentState, DeploymentAction>(
+            mkey,
+            model,
+            max_states_u32.to_u64(),
+            max_edges_u32.to_u64(),
+            max_depth_u32.to_u64(),
+        )
+        let deployed_rev1: bool = false
+        let deployed_rev2: bool = false
+        for i: u64 in 0..res.states.len() {
+            let st: DeploymentState = res.states[i]
+            if st.deployed && st.deployed_revision == 1u8 { deployed_rev1 = true }
+            if st.deployed && st.deployed_revision == 2u8 { deployed_rev2 = true }
+        }
+        common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify-bounded", model_key: mkey, model_id: "M6-revision-deployment-approval", short_id: "M6", variant })
+        out.push_str(",\"verdict\":")
+        common.push_json_escaped(mut out, res.verdict)
+        out.push_str(",\"verifyProofKind\":")
+        common.push_json_escaped(mut out, res.proof_kind)
+        out.push_str(",\"terminationReason\":")
+        common.push_json_escaped(mut out, res.termination_reason)
+        out.push_str(",\"discoveredStates\":")
+        out.push_u64(res.discovered_states)
+        out.push_str(",\"examinedEdges\":")
+        out.push_u64(res.examined_edges)
+        out.push_str(",\"maxStateDepth\":")
+        out.push_u64(res.max_state_depth)
+        out.push_str(",\"rawVerifyDepth\":")
+        out.push_u64(res.raw_verify_depth)
+        out.push_str(",\"spaceExhausted\":")
+        common.push_bool(mut out, res.space_exhausted)
+        if res.verdict == "PASS" {
+            out.push_str(",\"positiveReachability\":{\"deployedRev1\":")
+            common.push_bool(mut out, deployed_rev1)
+            out.push_str(",\"deployedRev2\":")
+            common.push_bool(mut out, deployed_rev2)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        } else if res.verdict == "FAIL" {
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, res.violated_invariant, res.failure_id, res.detail, res.witness_steps)
+            out.push_str("}")
+        } else {
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        return out
+    }
+
+    let sp = verify.spec<DeploymentModel, DeploymentState, DeploymentAction>(model)
+    let opt_states: Option<u64> = if max_states_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_states_u32.to_u64()) }
+    let opt_depth: Option<u64> = if max_depth_u32 == 0xFFFF_FFFFu32 { Option.None } else { Option.Some(max_depth_u32.to_u64()) }
+    let opts = verify.ExploreOptions {
+        name: mkey.clone(),
+        max_states: opt_states,
+        max_depth: opt_depth,
+        deadlock: false,
+    }
+    let found = sp.try_explore(opts)
+    let states_len: u64 = found.space.states_len()
+    let edges_len: u64 = found.space.generated_edges()
+    let exhausted: bool = found.space.is_exhausted()
+
+    let max_state_depth: u64 = 0u64
+    let deployed_rev1: bool = false
+    let deployed_rev2: bool = false
+    for i: u64 in 0..states_len {
+        let sid: verify.StateId = std.arena.Ordinal.of(i)
+        let tr: Vec<DeploymentAction> = found.space.trace(sid)
+        if tr.len() > max_state_depth {
+            max_state_depth = tr.len()
+        }
+        match found.space.get_cloned(i) {
+            .Some(st) => {
+                if st.deployed && st.deployed_revision == 1u8 { deployed_rev1 = true }
+                if st.deployed && st.deployed_revision == 2u8 { deployed_rev2 = true }
+            }
+            .None => {}
+        }
+    }
+
+    common.push_semantics_header(mut out, common.SemanticsHeader { engine: "blood-pkg-verify", model_key: mkey, model_id: "M6-revision-deployment-approval", short_id: "M6", variant })
+    match found.verdict {
+        .Proved { stats } => {
+            let raw_depth: u64 = match stats {
+                .Graph { depth, .. } => depth.to_u64(),
+                .Linear { .. } => 0u64,
+            }
+            out.push_str(",\"verdict\":\"PASS\",\"verifyProofKind\":\"Proved\",\"terminationReason\":\"EXHAUSTIVE\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(raw_depth)
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":{\"deployedRev1\":")
+            common.push_bool(mut out, deployed_rev1)
+            out.push_str(",\"deployedRev2\":")
+            common.push_bool(mut out, deployed_rev2)
+            out.push_str("},\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Bounded { states, edges, depth, reason } => {
+            let reason_str: str = match reason {
+                .MaxStates => "MAX_STATES",
+                .MaxDepth => "MAX_DEPTH",
+            }
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Bounded\",\"terminationReason\":")
+            common.push_json_escaped(mut out, reason_str)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(depth.to_u64())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Violated { id, detail, witness, .. } => {
+            let steps: Vec<DeploymentAction> = match witness {
+                .Trace { steps, .. } => steps,
+                .Lasso { stem, .. } => stem,
+                .Edge { steps, .. } => steps,
+                .Tape { .. } => [],
+            }
+            let inv_id: str = match id.kind {
+                .Custom(label) => label,
+                _ => id.kind.text(),
+            }
+            out.push_str(",\"verdict\":\"FAIL\",\"verifyProofKind\":\"Violated\",\"terminationReason\":\"VIOLATION\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":")
+            out.push_u64(steps.len())
+            out.push_str(",\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null")
+            push_witness_json(mut out, guarded, inv_id, id.text(), detail, steps)
+            out.push_str("}")
+        }
+        .Sampled { .. } => {
+            out.push_str(",\"verdict\":\"INCONCLUSIVE\",\"verifyProofKind\":\"Sampled\",\"terminationReason\":\"SAMPLED\",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+        .Unknown { detail, .. } => {
+            out.push_str(",\"verdict\":\"ERROR\",\"verifyProofKind\":\"Unknown\",\"terminationReason\":\"UNKNOWN\",\"detail\":")
+            common.push_json_escaped(mut out, detail)
+            out.push_str(",\"discoveredStates\":")
+            out.push_u64(states_len)
+            out.push_str(",\"examinedEdges\":")
+            out.push_u64(edges_len)
+            out.push_str(",\"maxStateDepth\":")
+            out.push_u64(max_state_depth)
+            out.push_str(",\"rawVerifyDepth\":0,\"spaceExhausted\":")
+            common.push_bool(mut out, exhausted)
+            out.push_str(",\"positiveReachability\":null,\"violatedInvariantId\":null,\"witnessStepCount\":null,\"witnessActions\":null,\"witness\":null}")
+        }
+    }
+    out
+}
+
+pub fn step_by_id(guarded: bool, state_id: u32, action_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    let a = match action_from_id(action_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    match step_deployment(guarded, s, a) {
+        .Some(nxt) => state_to_id(nxt).to_i32(),
+        .None => -1i32,
+    }
+}
+
+pub fn check_state_by_id(state_id: u32) -> i32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return -1i32,
+    }
+    if check_invariants_ok(s) { 1i32 } else { 0i32 }
+}
+
+pub fn actions_mask_by_id(guarded: bool, state_id: u32) -> u32 {
+    let s = match state_from_id(state_id) {
+        .Some(v) => v,
+        .None => return 0u32,
+    }
+    if s.deployed { return 0u32 }
+    let mask: u32 = 0u32
+    if s.staged_revision == 1u8 && !(s.approved && s.approved_revision == 1u8) { mask = mask | 1u32 }
+    if s.staged_revision == 2u8 && !(s.approved && s.approved_revision == 2u8) { mask = mask | 2u32 }
+    if s.staged_revision == 1u8 { mask = mask | 4u32 }
+    let can_deploy: bool = if guarded {
+        s.approved && s.approved_revision == s.staged_revision
+    } else {
+        s.approved
+    }
+    if can_deploy { mask = mask | 8u32 }
+    mask
+}

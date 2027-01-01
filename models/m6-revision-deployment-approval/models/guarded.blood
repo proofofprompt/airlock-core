@@ -1,0 +1,117 @@
+// @model-id: M6-revision-deployment-approval
+// @title: M6 · Revision-Bound Deployment Approval (Guarded — PASS)
+// @variant: guarded
+// @domain: staged_revision ∈ {1, 2}, approved ∈ {false, true}, approved_revision ∈ {0=null, 1, 2}, deployed ∈ {false, true}, deployed_revision ∈ {0=null, 1, 2}
+// @assumption: Single deployment pipeline staging revisions 1 and 2; staging revision 2 invalidates any prior approval.
+// @exclusion: Excludes cryptographic signature verification, CI/CD runner compromise, rollback workflows, and multi-environment promotion.
+// @invariant: M6_REVISION_BOUND_APPROVAL :: !deployed || (approved && deployed_revision == approved_revision)
+// @actions: approve_rev1, approve_rev2, edit_to_rev2, deploy
+namespace m6_revision_deployment_approval_guarded;
+
+@derive(Eq, Hash, Copy, Show)
+pub struct DeploymentState {
+    pub staged_revision: u8,   // 1 or 2
+    pub approved: bool,
+    pub approved_revision: u8, // 0 = null, 1, 2
+    pub deployed: bool,
+    pub deployed_revision: u8, // 0 = null, 1, 2
+}
+
+@derive(Eq, Copy, Show)
+pub enum DeploymentAction {
+    ApproveRev1,
+    ApproveRev2,
+    EditToRev2,
+    Deploy,
+}
+
+@derive(Copy)
+pub struct DeploymentModel {
+    pub guarded: bool,
+}
+
+fn action_label(a: DeploymentAction) -> str {
+    match a {
+        .ApproveRev1 => "approve_rev1",
+        .ApproveRev2 => "approve_rev2",
+        .EditToRev2 => "edit_to_rev2",
+        .Deploy => "deploy",
+    }
+}
+
+fn step_deployment(m: DeploymentModel, s: DeploymentState, a: DeploymentAction) -> Option<DeploymentState> {
+    if s.deployed { return Option.None }
+    match a {
+        .ApproveRev1 => {
+            if s.staged_revision != 1u8 || (s.approved && s.approved_revision == 1u8) {
+                return Option.None
+            }
+            Option.Some(DeploymentState { approved: true, approved_revision: 1u8, ..s })
+        }
+        .ApproveRev2 => {
+            if s.staged_revision != 2u8 || (s.approved && s.approved_revision == 2u8) {
+                return Option.None
+            }
+            Option.Some(DeploymentState { approved: true, approved_revision: 2u8, ..s })
+        }
+        .EditToRev2 => {
+            if s.staged_revision != 1u8 { return Option.None }
+            if m.guarded {
+                Option.Some(DeploymentState {
+                    staged_revision: 2u8,
+                    approved: false,
+                    approved_revision: 0u8,
+                    ..s
+                })
+            } else {
+                Option.Some(DeploymentState { staged_revision: 2u8, ..s })
+            }
+        }
+        .Deploy => {
+            let can_deploy: bool = if m.guarded {
+                s.approved && s.approved_revision == s.staged_revision
+            } else {
+                s.approved
+            }
+            if !can_deploy { return Option.None }
+            Option.Some(DeploymentState {
+                deployed: true,
+                deployed_revision: s.staged_revision,
+                ..s
+            })
+        }
+    }
+}
+
+impl verify.Named<DeploymentAction> for DeploymentModel {
+    fn action_name(_m: DeploymentModel, a: DeploymentAction) -> str { action_label(a) }
+}
+
+impl verify.Model<DeploymentState, DeploymentAction> for DeploymentModel {
+    fn init(_m: DeploymentModel, mut out: Vec<DeploymentState>) {
+        out.push(DeploymentState {
+            staged_revision: 1u8,
+            approved: false,
+            approved_revision: 0u8,
+            deployed: false,
+            deployed_revision: 0u8,
+        })
+    }
+
+    fn actions(m: DeploymentModel, s: DeploymentState, mut out: Vec<DeploymentAction>) {
+        if step_deployment(m, s, .ApproveRev1) is .Some { out.push(.ApproveRev1) }
+        if step_deployment(m, s, .ApproveRev2) is .Some { out.push(.ApproveRev2) }
+        if step_deployment(m, s, .EditToRev2) is .Some { out.push(.EditToRev2) }
+        if step_deployment(m, s, .Deploy) is .Some { out.push(.Deploy) }
+    }
+
+    fn step(m: DeploymentModel, s: DeploymentState, a: DeploymentAction) -> Option<DeploymentState> {
+        step_deployment(m, s, a)
+    }
+
+    fn check(_m: DeploymentModel, s: DeploymentState, mut broken: Vec<verify.FailureId>) {
+        if s.deployed && (!s.approved || s.deployed_revision != s.approved_revision) {
+            broken.push(verify.FailureId.invariant("stale_revision_approval", verify.FailureKind.Custom("M6_REVISION_BOUND_APPROVAL")))
+        }
+    }
+}

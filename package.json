@@ -8,16 +8,29 @@
   "engines": {
     "node": ">=22.0.0"
   },
+  "bin": {
+    "airlock": "./packages/cli/bin/airlock.mjs"
+  },
   "scripts": {
     "test:evidence": "node packages/evidence/test/run-tests.mjs",
     "test:engine": "node packages/engine/test/run-tests.mjs",
     "test:engine:rebuild": "node packages/engine/test/run-tests.mjs --with-source-rebuild",
     "test:authoring": "node packages/authoring/test/run-tests.mjs",
     "test:snapshots": "npm --prefix packages/snapshots test",
-    "test:all": "npm run test:evidence && npm run test:engine && npm run test:snapshots",
+    "test:cli": "node --test packages/cli/test/cli.test.mjs",
+    "test:model-template": "node tools/model-template/test/run-tests.mjs",
+    "test:models": "node --test models/test/m4-m7.test.mjs",
+    "test:sdk": "node --test packages/sdk/test/sdk.test.mjs",
+    "test:action": "node scripts/test-github-action.mjs",
+    "test:interop": "node tools/interop/test/run-tests.mjs && node tools/interop/test/integration-corpus.test.mjs",
+    "test:conformance": "node tools/conformance/test/run-tests.mjs",
+    "test:all": "npm run test:evidence && npm run test:engine && npm run test:snapshots && npm run test:cli && npm run test:model-template && npm run test:models && npm run test:sdk && npm run test:action && npm run test:interop && npm run test:conformance",
+    "validate:model": "node tools/model-template/validate-model.mjs",
     "demo": "node examples/cli-demo/demo.mjs",
     "demo:m3": "node examples/cli-demo/m3-demo.mjs",
     "hygiene": "node scripts/check-hygiene.mjs",
+    "release:rehearse": "node scripts/rehearse-release.mjs",
+    "test:release": "node scripts/test-release-rehearsal.mjs",
     "validate:artifacts": "bash scripts/validate-artifacts.sh",
     "validate": "bash scripts/validate.sh"
   }

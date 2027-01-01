@@ -1,0 +1,264 @@
+{
+  "schema": "al9.evidence-bundle.v1",
+  "mode": "curated-wasm",
+  "model": {
+    "id": "M6-revision-deployment-approval",
+    "revision": "1.0.0",
+    "variant": "teaching",
+    "sourceSha256": "ca0b7861582c97d97e1288762d9841544a613dc8dcc3f0f59d1a1627c0311011",
+    "assumptions": [
+      "Single deployment pipeline staging monotonic revisions 1 and 2, with at most one production deployment.",
+      "Approval actions bind an approval record to the currently staged revision.",
+      "Staging a new revision (edit_to_rev2) must invalidate any approval granted for a previous revision."
+    ],
+    "initialState": {
+      "stagedRevision": 1,
+      "approved": false,
+      "approvedRevision": null,
+      "deployed": false,
+      "deployedRevision": null
+    },
+    "finiteDomains": [
+      {
+        "field": "stagedRevision",
+        "type": "int",
+        "domain": [
+          1,
+          2
+        ],
+        "initial": 1,
+        "role": "Currently staged revision"
+      },
+      {
+        "field": "approved",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether an approval is active"
+      },
+      {
+        "field": "approvedRevision",
+        "type": "int|null",
+        "domain": [
+          null,
+          1,
+          2
+        ],
+        "initial": null,
+        "role": "Revision bound to the approval"
+      },
+      {
+        "field": "deployed",
+        "type": "bool",
+        "domain": [
+          false,
+          true
+        ],
+        "initial": false,
+        "role": "Whether production deployment occurred"
+      },
+      {
+        "field": "deployedRevision",
+        "type": "int|null",
+        "domain": [
+          null,
+          1,
+          2
+        ],
+        "initial": null,
+        "role": "Revision deployed to production"
+      }
+    ],
+    "invariants": [
+      {
+        "id": "M6_REVISION_BOUND_APPROVAL",
+        "expression": "!deployed || (approved && deployedRevision == approvedRevision)",
+        "description": "Production deployment of revision R requires an active approval bound specifically to revision R; editing/staging a new revision invalidates prior approvals."
+      }
+    ],
+    "actions": [
+      "approve_rev1",
+      "approve_rev2",
+      "edit_to_rev2",
+      "deploy"
+    ],
+    "sourceText": null
+  },
+  "engine": {
+    "engineId": "al9-mode-a-wasm",
+    "compilerVersion": "0.0.24",
+    "verifyVersion": "pkg/verify 0.1.0",
+    "buildId": "m6-teaching",
+    "wasmSha256": "4c91263222e18457b7029feabbd710f5eb498237556d04cb65ffc9e07c31b8d0",
+    "vfsSha256": null,
+    "abi": "al9-engine-v1",
+    "hostImportsCount": 0
+  },
+  "limits": {
+    "maxStates": 100000,
+    "maxEdges": 1000000,
+    "maxDepth": 64,
+    "maxSteps": null,
+    "maxBytes": 67108864,
+    "maxAllocs": null,
+    "wallTimeMs": 5000
+  },
+  "report": {
+    "verdict": "FAIL",
+    "terminationReason": "VIOLATION_FOUND",
+    "discoveredStates": 8,
+    "examinedEdges": 8,
+    "maxStateDepth": 3,
+    "rawVerifyDepth": 3,
+    "violatedInvariantId": "M6_REVISION_BOUND_APPROVAL",
+    "witnessDigest": "d5bf2328f31f0f6506b64c7a56540da377d9e438da68318279c3a2967182244b"
+  },
+  "witness": {
+    "violatedInvariantId": "M6_REVISION_BOUND_APPROVAL",
+    "stepCount": 3,
+    "initialState": {
+      "stagedRevision": 1,
+      "approved": false,
+      "approvedRevision": null,
+      "deployed": false,
+      "deployedRevision": null
+    },
+    "actions": [
+      "approve_rev1",
+      "edit_to_rev2",
+      "deploy"
+    ],
+    "states": [
+      {
+        "stagedRevision": 1,
+        "approved": false,
+        "approvedRevision": null,
+        "deployed": false,
+        "deployedRevision": null
+      },
+      {
+        "stagedRevision": 1,
+        "approved": true,
+        "approvedRevision": 1,
+        "deployed": false,
+        "deployedRevision": null
+      },
+      {
+        "stagedRevision": 2,
+        "approved": true,
+        "approvedRevision": 1,
+        "deployed": false,
+        "deployedRevision": null
+      },
+      {
+        "stagedRevision": 2,
+        "approved": true,
+        "approvedRevision": 1,
+        "deployed": true,
+        "deployedRevision": 2
+      }
+    ],
+    "steps": [
+      {
+        "index": 1,
+        "action": "approve_rev1",
+        "resultingState": {
+          "stagedRevision": 1,
+          "approved": true,
+          "approvedRevision": 1,
+          "deployed": false,
+          "deployedRevision": null
+        },
+        "fromState": {
+          "stagedRevision": 1,
+          "approved": false,
+          "approvedRevision": null,
+          "deployed": false,
+          "deployedRevision": null
+        },
+        "changedFields": [
+          {
+            "field": "approved",
+            "from": false,
+            "to": true
+          },
+          {
+            "field": "approvedRevision",
+            "from": null,
+            "to": 1
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "action": "edit_to_rev2",
+        "resultingState": {
+          "stagedRevision": 2,
+          "approved": true,
+          "approvedRevision": 1,
+          "deployed": false,
+          "deployedRevision": null
+        },
+        "fromState": {
+          "stagedRevision": 1,
+          "approved": true,
+          "approvedRevision": 1,
+          "deployed": false,
+          "deployedRevision": null
+        },
+        "changedFields": [
+          {
+            "field": "stagedRevision",
+            "from": 1,
+            "to": 2
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "action": "deploy",
+        "resultingState": {
+          "stagedRevision": 2,
+          "approved": true,
+          "approvedRevision": 1,
+          "deployed": true,
+          "deployedRevision": 2
+        },
+        "fromState": {
+          "stagedRevision": 2,
+          "approved": true,
+          "approvedRevision": 1,
+          "deployed": false,
+          "deployedRevision": null
+        },
+        "changedFields": [
+          {
+            "field": "deployed",
+            "from": false,
+            "to": true
+          },
+          {
+            "field": "deployedRevision",
+            "from": null,
+            "to": 2
+          }
+        ]
+      }
+    ]
+  },
+  "digests": {
+    "descriptorDigest": "e2fc49785604d10b9298b3ca4cb42b48f98b2325536967083360eaff1b37230d",
+    "buildDigest": "699ee8422f6c0fbbf31a2f9b8256172f471356cf8d26a80fcb0cec13884b4e98",
+    "witnessDigest": "d5bf2328f31f0f6506b64c7a56540da377d9e438da68318279c3a2967182244b",
+    "reportDigest": "36d23045eba058abd6183b05313bce3f4c73c965d4fb47499366f60891c993cb",
+    "bundleDigest": "5e2a93e660b3944295fd40af3c395950e4dd1f729db50f065072199aaa4f92e0"
+  },
+  "nonDeterministicObservation": {
+    "solveMs": 0.765,
+    "memoryAfterBytes": 1376256,
+    "exportedAtUtc": "2026-01-01T00:00:00.000Z"
+  }
+}

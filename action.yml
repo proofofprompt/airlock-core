@@ -1,0 +1,74 @@
+name: "Airlock Core Verification"
+description: "Run offline Mode A finite-state verification and independent evidence replay, exporting downloadable al9.evidence-bundle.v1 artifacts."
+author: "Airlock Core Contributors"
+
+inputs:
+  models:
+    description: "Comma- or whitespace-separated curated model keys (e.g. 'm0-guarded,m3-guarded', 'm3-teaching', or 'all')."
+    required: false
+    default: "m0-guarded,m3-guarded"
+  max-states:
+    description: "Optional maximum discovered states bound (integer >= 1). Omit to use the engine default."
+    required: false
+    default: ""
+  max-edges:
+    description: "Optional maximum examined edges bound (integer >= 1). Omit to use the engine default."
+    required: false
+    default: ""
+  max-depth:
+    description: "Optional maximum BFS depth bound (integer >= 0). Omit to use the engine default."
+    required: false
+    default: ""
+  timeout-ms:
+    description: "Optional post-run wall-clock budget in milliseconds (integer >= 1). Over-budget runs downgrade to INCONCLUSIVE."
+    required: false
+    default: ""
+  evidence-dir:
+    description: "Directory where canonical al9.evidence-bundle.v1 JSON bundles and summary.json are written."
+    required: false
+    default: "airlock-evidence"
+  check-shortest-path:
+    description: "Re-run BFS during independent replay to confirm counterexample witness minimality ('true' or 'false')."
+    required: false
+    default: "true"
+  fail-on-violation:
+    description: "Exit with code 1 when an invariant violation (FAIL) is found ('true' or 'false')."
+    required: false
+    default: "true"
+  fail-on-inconclusive:
+    description: "Exit with code 2 when verification is INCONCLUSIVE or CANCELLED ('true' or 'false'). Keep 'true' to preserve non-false-pass CI."
+    required: false
+    default: "true"
+
+outputs:
+  verdict:
+    description: "Overall verification verdict: PASS, FAIL, INCONCLUSIVE, INTEGRITY_REJECTED, or ERROR."
+    value: ${{ steps.verify.outputs.verdict }}
+  exit-code:
+    description: "Strict Airlock exit code: 0 (PASS), 1 (FAIL), 2 (INCONCLUSIVE), 3 (INTEGRITY_REJECTED), 4 (ERROR)."
+    value: ${{ steps.verify.outputs.exit-code }}
+  evidence-dir:
+    description: "Resolved path to the directory containing canonical al9.evidence-bundle.v1 JSON bundles and summary.json."
+    value: ${{ steps.verify.outputs.evidence-dir }}
+  summary-json:
+    description: "Resolved path to summary.json inside evidence-dir."
+    value: ${{ steps.verify.outputs.summary-json }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: verify
+      name: Run Airlock Core verification and independent replay
+      shell: bash
+      env:
+        AIRLOCK_ACTION_PATH: ${{ github.action_path }}
+        INPUT_MODELS: ${{ inputs.models }}
+        INPUT_MAX_STATES: ${{ inputs.max-states }}
+        INPUT_MAX_EDGES: ${{ inputs.max-edges }}
+        INPUT_MAX_DEPTH: ${{ inputs.max-depth }}
+        INPUT_TIMEOUT_MS: ${{ inputs.timeout-ms }}
+        INPUT_EVIDENCE_DIR: ${{ inputs.evidence-dir }}
+        INPUT_CHECK_SHORTEST_PATH: ${{ inputs.check-shortest-path }}
+        INPUT_FAIL_ON_VIOLATION: ${{ inputs.fail-on-violation }}
+        INPUT_FAIL_ON_INCONCLUSIVE: ${{ inputs.fail-on-inconclusive }}
+      run: node "$AIRLOCK_ACTION_PATH/scripts/ci-action-run.mjs"
