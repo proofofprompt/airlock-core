@@ -70,7 +70,7 @@ Shared deterministic evidence serialization, strict validation, and independent 
 - `EVIDENCE_SCHEMA_FAMILY`, `SUPPORTED_SCHEMA_MAJOR`, `SUPPORTED_SCHEMA_MINOR`, `SUPPORTED_SCHEMA_VERSION`.
 - `SCHEMA_NEGOTIATION_STATUS`, `SCHEMA_NEGOTIATION_CODES`.
 - `parseSchemaVersion(schema)` → Parses an `al9.evidence-bundle.v<major>[.<minor>]` schema string into `{ family, major, minor, explicitMinor, canonical, raw }`, or returns `null` for any other string.
-- `negotiateSchemaVersion(schema, options)` → Returns `{ ok, status, code, requiresAdapter, parsed, supportedSchema, supportedMajor, supportedMinor, message }` for a candidate bundle schema; `options.allowLegacyAdapters` defaults to `true`.
+- `negotiateSchemaVersion(schema, options)` → Returns `{ ok, status, code, requiresAdapter, receivedSchema, parsed, supportedSchema, supportedMajor, supportedMinor, message }` for a candidate bundle schema; `options.allowLegacyAdapters` defaults to `true`.
 
 ### Bundle Assembly & Validation (`src/bundle.js`, `src/validator.js`, `src/constants.js`, `src/adapters.js`, `src/summary.js`)
 - `createEvidenceBundle({ mode, model, engine, limits, report, witness, nonDeterministicObservation })` → Normalizes witness diffs, validates structure, computes all 5 RFC 8785 SHA-256 digests (`descriptorDigest`, `buildDigest`, `witnessDigest`, `reportDigest`, `bundleDigest`), and returns `{ bundle, digests, canonicalJson, deterministicJson, prettyJson }`.
@@ -100,8 +100,8 @@ Deterministic synthetic snapshot verification, Merkle Format v1 (`al9.merkle.v1`
 
 ### Merkle Format v1 (`src/merkle.js`)
 - `MERKLE_VERSION` (`"al9.merkle.v1"`), `MAX_U64`, `parseU64(val, label)`
-- `computeLeafHash({ programId, epochId, mint, claimant, amount })` → 113-byte domain-separated (`0x00`) leaf digest.
-- `computeParentHash(left, right)` → 65-byte domain-separated (`0x01`) commutative sorted-pair parent digest.
+- `computeLeafHash({ programId, epochId, mint, claimant, amount })` → 32-byte SHA-256 digest of a 113-byte domain-separated (`0x00`) leaf preimage.
+- `computeParentHash(left, right)` → 32-byte SHA-256 digest of a 65-byte domain-separated (`0x01`) commutative sorted-pair preimage.
 - `buildMerkleTree(leaves)` → Builds tree and proofs with odd-node promotion.
 - `verifyClaimProof({ programId, epochId, mint, claimant, amount, proof, root })` → Returns `boolean`.
 
