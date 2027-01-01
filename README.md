@@ -25,7 +25,7 @@ Airlock Core explores finite-state protocol and workflow models, finds shortest 
 
 ### Try Live in Your Browser (Zero Setup)
 - **Project Overview:** [https://core.airlocknine.com](https://core.airlocknine.com)
-- **Interactive Browser Workbench:** [https://docs.airlocknine.com/models/](https://docs.airlocknine.com/models/) — run curated `M0`–`M3` models in-browser, inspect counterexample traces, and export canonical evidence bundles (`M4`–`M7` run locally via Node.js `22+`)
+- **Interactive Browser Workbench:** [https://docs.airlocknine.com/models/](https://docs.airlocknine.com/models/) (run all 16 curated `M0`–`M7` variants in-browser, including `M6` deployment approval and `M7` agent permissions, inspect counterexample traces, and export canonical evidence bundles, or replay locally via Node.js `22+`)
 - **Online Documentation:** [https://docs.airlocknine.com](https://docs.airlocknine.com)
 
 ### Run Locally (Node.js 22+, Offline After Clone)
@@ -175,7 +175,7 @@ Airlock Core provides a complete offline toolkit for CLI workflows, TypeScript a
 
 ### Reference Models (`M0`–`M7`, Mode A Precompiled WASM)
 
-Mode A (`@al9/engine`) ships 16 freestanding, zero-import WebAssembly modules (`24.8–28.0 KiB` gzip each; `211.1 KiB` total for `M0`–`M3`, `416.6 KiB` total for `M0`–`M7`). Curated `M0`–`M3` run both in the hosted browser workbench (`https://docs.airlocknine.com/models/`) and locally; `M4`–`M7` run locally via `@al9/cli`, `@al9/sdk`, and `models/` `al9.model-package.v1` manifests (`npm run test:models`):
+Mode A (`@al9/engine`) ships 16 freestanding, zero-import WebAssembly modules (`24.8–28.0 KiB` gzip each; `211.1 KiB` total for `M0`–`M3`, `416.6 KiB` total for `M0`–`M7`). All 16 curated variants (`M0`–`M7`) run both in the hosted browser workbench (`https://docs.airlocknine.com/models/`) and locally via `@al9/cli` and `@al9/sdk` (with `M4`–`M7` `al9.model-package.v1` manifests validated via `npm run test:models`):
 
 | Model | Guarded (`PASS`) | Teaching (`FAIL`) | Shortest Teaching Counterexample |
 |---|---|---|---|

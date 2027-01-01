@@ -7,7 +7,7 @@ This document is the canonical public inventory of all six workspace packages an
 > **Distribution & Surface Boundary:**
 > - **Local checkout capabilities:** All 6 workspace packages (`@al9/engine`, `@al9/evidence`, `@al9/authoring`, `@airlock-nine/snapshots`, `@al9/cli`, `@al9/sdk`), all 16 compiled freestanding WASM modules (`M0`–`M7`, guarded + teaching), `action.yml`, `models/` (`M4`–`M7`), `templates/model-template/` + `tools/model-template/`, `tools/interop/`, and `tools/conformance/`.
 > - **Published npm packages:** None published yet — all packages are local/checkout-only (rehearsal tooling is strictly offline and non-publishing).
-> - **Hosted interactive demos:** Currently cover `M0`–`M3`.
+> - **Hosted interactive demos:** Cover all 16 curated variants (`M0`–`M7`) at `https://docs.airlocknine.com/models/`.
 
 ---
 

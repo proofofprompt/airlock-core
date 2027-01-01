@@ -18,9 +18,9 @@ Airlock Core separates verification into two explicit execution modes sharing on
 │     MODE A: Curated Precompiled     │    MODE B: Desktop Blood Authoring   │
 │           (@al9/engine)             │          (@al9/authoring)            │
 │                                     │                                      │
-│ • 8 freestanding wasm32 modules     │ • browser-compiler.wasm (--opt 3)    │
-│   (M0–M3 guarded & teaching)        │ • stdlib-verify-v0.0.24.vfs (404 f)  │
-│ • 25.4–28.7 KiB gzip each           │ • 11.05 MB gzip combined (opt-in)    │
+│ • 16 freestanding wasm32 modules    │ • browser-compiler.wasm (--opt 3)    │
+│   (M0–M7 guarded & teaching)        │ • stdlib-verify-v0.0.24.vfs (404 f)  │
+│ • 24.8–28.0 KiB gzip each           │ • 11.05 MB gzip combined (opt-in)    │
 │ • 0 host imports, 64 MiB max mem    │ • 0 host imports, 0 C stubs          │
 │ • Up to 100k states / 1M edges      │ • 1,000–5,000 state BIR VM envelope  │
 │ • Desktop + Mobile + Node 22+       │ • Desktop-only (mobile gated off)    │
