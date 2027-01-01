@@ -90,6 +90,24 @@ function createMockCacheStorage() {
 
 console.log("=== @al9/authoring (Browser-Hosted BIR VM) Automated Test Suite ===");
 
+// Fail early with build instructions when the Mode B binaries are missing,
+// instead of throwing an ENOENT stack trace at the readFileSync calls below.
+const MISSING_MODE_B_ARTIFACTS = [WASM_PATH, VFS_PATH].filter((p) => !fs.existsSync(p));
+if (MISSING_MODE_B_ARTIFACTS.length > 0) {
+  console.error("Missing Mode B build artifacts:");
+  for (const missingPath of MISSING_MODE_B_ARTIFACTS) {
+    console.error(`  - ${path.relative(process.cwd(), missingPath) || missingPath}`);
+  }
+  console.error("Build them locally before running this suite:");
+  console.error("  bash scripts/fetch-toolchains.sh --with-source");
+  console.error("  sh packages/authoring/scripts/build.sh");
+  console.error("See docs/REPRODUCIBILITY.md section 4.3 for the canonical toolchain cache and WASI_DIR settings.");
+  process.exit(1);
+}
+
+const HASH_MISMATCH_HINT =
+  "Rebuild the Mode B binaries with `sh packages/authoring/scripts/build.sh`. A mismatch usually means a stale local build, or wasm built with a non-canonical WASI_DIR; see docs/REPRODUCIBILITY.md section 4.3.";
+
 const wasmBytes = new Uint8Array(fs.readFileSync(WASM_PATH));
 const vfsBytes = new Uint8Array(fs.readFileSync(VFS_PATH));
 
@@ -133,7 +151,7 @@ await test("browser-compiler.wasm has 0 host imports, 0 C stubs, exact pinned SH
   const actualSha = await sha256Hex(wasmBytes);
   assert.ok(
     ARTIFACT_PINS.compilerWasm.acceptedSha256s.includes(actualSha),
-    `Unexpected compiler WASM SHA-256: ${actualSha} (expected one of ${ARTIFACT_PINS.compilerWasm.acceptedSha256s.join(", ")})`
+    `Unexpected compiler WASM SHA-256: ${actualSha} (expected one of ${ARTIFACT_PINS.compilerWasm.acceptedSha256s.join(", ")}). ${HASH_MISMATCH_HINT}`
   );
   const mod = await WebAssembly.compile(wasmBytes);
   const imports = WebAssembly.Module.imports(mod);
@@ -146,7 +164,11 @@ await test("browser-compiler.wasm has 0 host imports, 0 C stubs, exact pinned SH
 
 await test("stdlib-verify-v0.0.24.vfs has exact SHA-256 and 404 unmodified files (387 std + 17 verify)", async () => {
   const actualSha = await sha256Hex(vfsBytes);
-  assert.equal(actualSha, ARTIFACT_PINS.vfsPack.sha256);
+  assert.equal(
+    actualSha,
+    ARTIFACT_PINS.vfsPack.sha256,
+    `Unexpected stdlib VFS SHA-256: ${actualSha} (expected ${ARTIFACT_PINS.vfsPack.sha256}). ${HASH_MISMATCH_HINT}`
+  );
   const entries = decodeVfsPack(vfsBytes);
   const stdCount = entries.filter((e) => e.pkg_kind === 0).length;
   const verifyCount = entries.filter((e) => e.pkg_kind === 1).length;
