@@ -90,9 +90,9 @@ npm run test:engine:rebuild
 (cd packages/engine && bash ./scripts/build.sh && sha256sum -c SHA256SUMS)
 ```
 
-- All 8 modules (`m0-guarded` through `m3-teaching`) are compiled with `--opt z`, `--max-memory=67108864`, and verified for `0` host imports.
-- `packages/engine/dist/models-manifest.json` pins `manifestDigest`: `25486c8d37767e41c6423c9e4c3bf3b2d9d2c96fc5cbb8ea460172fd3c267c40`.
-- All 8 `.wasm` binaries are verified byte-identical across `linux-x86_64` and `macos-arm64`.
+- All 16 modules (`m0-guarded` through `m7-teaching`) are compiled with `--opt z`, `--max-memory=67108864`, and verified for `0` host imports.
+- `packages/engine/dist/models-manifest.json` pins `manifestDigest`: `421b48410198e0b473bdad0bd2e6a4080614472eabde7c61fdefb39aa781f385`.
+- All 16 `.wasm` binaries reproduce deterministically (`M0`–`M3` verified across `linux-x86_64` and `macos-arm64`; `M4`–`M7` verified byte-exact across clean rebuilds on `macos-arm64`).
 
 ### 4.3 Mode B Compiler & VFS Build (`@al9/authoring`)
 
@@ -116,7 +116,7 @@ npm run test:authoring
 | `packages/authoring/dist/browser-compiler.wasm` | `macos-arm64` | `24,701,681 B` | `8,256,236 B` | `07ccfe85b996051dd418d94426f9c3518293e40fc48eb09aee9a7a3e382d61ee` |
 | `packages/authoring/dist/stdlib-verify-v0.0.24.vfs` | `macos-arm64` & `linux-x86_64` | `12,128,181 B` | `2,793,168 B` | `8cdaba3c28836fafe4186f1ca9e7dce1fffc8a480545c66f5b21f8694967e5df` |
 
-> **Mode B Reproducibility & `WASI_DIR` Path Sensitivity:** On `linux-x86_64`, `browser-compiler.wasm` reproduces **bit-for-bit identically** (`06f09d91...`) across independent hosts, checkout paths, PIDs, and worker/thread counts when `wasi-sdk-35.0` resides at the canonical path `/tmp/airlock-core-toolchains/wasi-sdk-35.0-linux-x86_64`. Blood `v0.0.24` (`compiler/emit/cc_digest.blood`) folds `clang --version` (which prints `InstalledDir: <WASI_DIR>/bin`) into ThinLTO shard object digests; relocating `WASI_DIR` via a custom `AIRLOCK_TOOLCHAIN_CACHE` or building on another host OS/arch (`macos-arm64`, `linux-arm64`) alters a small subset of ThinLTO codegen decisions while preserving identical data/export sections, `0` host imports, and identical verification outputs. `packages/authoring/scripts/build.sh` fails closed on hash mismatch by default; do not use `ALLOW_SHA_DRIFT=1` for release verification.
+> **Mode B Reproducibility & `WASI_DIR` Path Sensitivity:** Canonical bit-for-bit Mode B `.wasm` reproduction is pinned to **`linux-x86_64`** (`/tmp/airlock-core-toolchains/wasi-sdk-35.0-linux-x86_64` → `06f09d91...`), which reproduces identically across independent Ubuntu `24.04` hosts, checkout paths, PIDs, and worker counts. Root cause (verified in Blood `v0.0.24` `compiler/drive_core/toolchain/clang_config.blood:407-432`): `clang_config_hash_files()` hashes both the absolute filesystem path and bytes of `<WASI_DIR>/bin/clang.cfg` into `CcIdentity.version`, altering ThinLTO bitcode shard filenames passed to `wasm-ld --lto-O3`. Because macOS assigns each user a unique per-user `$TMPDIR` (`/var/folders/<2-char>/<random>/T/`), default `macos-arm64` Path C builds are **self-deterministic per host** (altering only the WASM `code` section while preserving byte-identical `type`/`function`/`table`/`memory`/`global`/`export`/`element`/`data` sections, `0` host imports, zero embedded host paths, functional Mode B `PASS`/`FAIL` outputs, and byte-exact `stdlib-verify-v0.0.24.vfs` `8cdaba3c...`) rather than cross-machine bit-identical to the historical `macos-arm64` reference digest (`07ccfe85...`). Mode A (`@al9/engine`, `M0`–`M7`) is unaffected. `packages/authoring/scripts/build.sh` fails closed on hash mismatch by default; do not use `ALLOW_SHA_DRIFT=1` or silently repin digests for release verification.
 
 ---
 
