@@ -7,7 +7,7 @@
   "description": "Airlock Nine experimental Solana Devnet localnet integration test suite and wallet-free read-only verifier for airlock_merkle_drop",
   "dependencies": {
     "@coral-xyz/anchor": "0.32.1",
-    "@solana/spl-token": "0.4.13",
+    "@solana/spl-token": "0.4.15",
     "@solana/web3.js": "1.98.2"
   },
   "overrides": {
