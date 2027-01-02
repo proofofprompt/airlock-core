@@ -13,6 +13,7 @@
   },
   "scripts": {
     "test:evidence": "node packages/evidence/test/run-tests.mjs",
+    "test:jcs-parity": "node scripts/test-jcs-parity.mjs",
     "test:engine": "node packages/engine/test/run-tests.mjs",
     "test:engine:rebuild": "node packages/engine/test/run-tests.mjs --with-source-rebuild",
     "test:authoring": "node packages/authoring/test/run-tests.mjs",
@@ -24,7 +25,7 @@
     "test:action": "node scripts/test-github-action.mjs",
     "test:interop": "node tools/interop/test/run-tests.mjs && node tools/interop/test/integration-corpus.test.mjs",
     "test:conformance": "node tools/conformance/test/run-tests.mjs",
-    "test:all": "npm run test:evidence && npm run test:engine && npm run test:snapshots && npm run test:cli && npm run test:model-template && npm run test:models && npm run test:sdk && npm run test:action && npm run test:interop && npm run test:conformance",
+    "test:all": "npm run test:evidence && npm run test:jcs-parity && npm run test:engine && npm run test:snapshots && npm run test:cli && npm run test:model-template && npm run test:models && npm run test:sdk && npm run test:action && npm run test:interop && npm run test:conformance",
     "validate:model": "node tools/model-template/validate-model.mjs",
     "demo": "node examples/cli-demo/demo.mjs",
     "demo:m3": "node examples/cli-demo/m3-demo.mjs",
