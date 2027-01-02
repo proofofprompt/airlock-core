@@ -38,3 +38,14 @@ The following classes of issues are **in scope**:
 
 3. **Solana Programs Are Unaudited & Devnet-Only:**
    Both `airlock_registry` and `airlock_merkle_drop` explicitly declare `audited: false` and `mainnetAuthorized: false`. Do **not** deploy these programs to `mainnet-beta` or use them to custody real assets.
+
+---
+
+## Dependency Maintenance & Vulnerability Handling
+
+Airlock Core's distributed runtime packages (`packages/*`) maintain zero third-party runtime dependencies. Optional experimental Solana Devnet clients (`solana/clients/*`), Solana programs (`solana/programs/*`), and GitHub Actions workflows are monitored via `.github/dependabot.yml`:
+
+1. **Scheduled & Security Updates:** Dependabot runs weekly checks across GitHub Actions, npm, and Cargo manifests, with compatible minor/patch updates grouped and open PR counts bounded to avoid alert fatigue. Security updates are triaged promptly by actual exposure surface and severity.
+2. **Review & Merge Controls (No Auto-Merge):** Dependency updates are never merged automatically. Every update PR must include DCO sign-off, pass required CI checks (`npm run validate:artifacts`, `npm run test:all`, `npm run test:release`, plus affected client/runtime compatibility checks), and receive independent non-author technical and security review prior to merge.
+3. **Maintainer Escalation:** Breaking upgrades, architectural changes, updates affecting committed integrity manifests (`SHA256SUMS`), or vulnerabilities with no upstream patched release must be escalated to repository maintainers before merging or refactoring.
+4. **Risk Acceptance & Exception Handling:** Security alerts are never dismissed merely to achieve a zero alert count. Any temporary exception (such as an unpatched upstream transitive dependency in an optional Devnet-only test client) must record its exact exposure boundary, rationale, compensating controls, and review trigger, and be re-evaluated when upstream patches become available.

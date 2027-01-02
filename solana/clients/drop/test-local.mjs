@@ -30,7 +30,7 @@ import {
   getAccount,
   mintTo,
   thawAccount,
-} from "@solana/spl-token";
+} from "./spl-token-helpers.mjs";
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 
 import {
