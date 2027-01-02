@@ -9,5 +9,9 @@
     "@coral-xyz/anchor": "0.32.1",
     "@solana/spl-token": "0.4.13",
     "@solana/web3.js": "1.98.2"
+  },
+  "overrides": {
+    "jayson": "5.1.2",
+    "toml": "5.0.1"
   }
 }
